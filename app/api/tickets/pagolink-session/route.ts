@@ -237,6 +237,31 @@ export async function POST(req: Request) {
       usuario: user.email,
     });
 
+    // Registrar la sesión en public.pagos_pagolink para conciliación
+    try {
+      await supabase.from('pagos_pagolink').insert({
+        session_id: sessionId,
+        numero_cobro: typeof data.number === 'string' ? data.number : null,
+        id_obra,
+        usuario_id: user.id,
+        asiento,
+        fecha_funcion,
+        monto_usd: precioUsd,
+        tasa_bcv: tasaBcv,
+        monto_ves: Math.round(precioUsd * tasaBcv * 100) / 100,
+        estado: 'pendiente',
+        checkout_url: checkoutUrl,
+        customer_nombre: nombreValido,
+        customer_email: email || null,
+        ambiente: typeof data.environment === 'string' ? data.environment : 'test',
+        metadata: data,
+      });
+    } catch (insertError) {
+      logger.warn('No se pudo registrar la sesión en pagos_pagolink (tabla opcional o no migrada)', {
+        error: insertError instanceof Error ? insertError.message : insertError,
+      });
+    }
+
     return Response.json({
       ok: true,
       sessionId,

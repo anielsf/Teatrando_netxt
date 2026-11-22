@@ -65,6 +65,41 @@ export default function CheckoutPage() {
       .catch(() => {});
   }, []);
 
+  // Reconciliación al volver de PagoLink con parámetro pago_ok=1
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pagoOk = params.get('pago_ok');
+    const asientoUrl = params.get('asiento');
+    const obraId = params.get('obra');
+
+    if (pagoOk === '1' && asientoUrl && obraId) {
+      // Buscar el ticket recién creado por el webhook o emitirlo
+      fetch(`/api/tickets`)
+        .then((r) => r.json())
+        .then(async (tickets) => {
+          if (Array.isArray(tickets)) {
+            const ticketEncontrado = tickets.find(
+              (t: any) => t.id_obra === obraId && t.asiento === asientoUrl
+            );
+            if (ticketEncontrado) {
+              setTicketEmitido(ticketEncontrado);
+              const qr = await QRCode.toDataURL(
+                JSON.stringify({
+                  ticket: ticketEncontrado.ticket_id,
+                  obra: ticketEncontrado.obra,
+                  asiento: ticketEncontrado.asiento,
+                  ref: ticketEncontrado.ref_pago,
+                }),
+                { width: 240, margin: 1, color: { dark: '#0d0507', light: '#f5e6c8' } }
+              );
+              setQrDataUrl(qr);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
+
   // Cargar asientos ya ocupados para esta obra en tiempo real
   useEffect(() => {
     if (carteleraSeleccionada?.id) {
