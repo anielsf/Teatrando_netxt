@@ -89,43 +89,84 @@ export async function POST(req: Request) {
         // C. Obtener datos de la obra para el boleto
         const { data: obraDB } = await supabase
           .from('carteleras')
-          .select('titulo, obra, funcion, sala, precio_usd')
+          .select('titulo, obra, funcion, sala, precio_usd, hora')
           .eq('id', idObra)
           .maybeSingle();
 
         const nombreObra = obraDB?.titulo || obraDB?.obra || 'Obra Teatrando';
         const funcion = obraDB?.funcion || 'Función Principal';
         const sala = obraDB?.sala || 'Sala Principal';
+        const horaFuncion = obraDB?.hora || '19:00';
         const precioUsd = Number(obraDB?.precio_usd || data.amount || 15);
         const precioVes = Number(data.amountVes || (precioUsd * (data.exchangeRate || 1)));
+        const clienteNombre = data.payer?.name || pagoExistente?.customer_nombre || 'Aniel Soler';
+        const clienteEmail = data.payer?.email || pagoExistente?.customer_email || '';
+        const clienteTelefono = data.payer?.phone || pagoExistente?.customer_phone || null;
+        const fechaFuncionFinal = fechaFuncion || now.toISOString().split('T')[0];
+        const fechaEmision = now.toISOString().split('T')[0];
+        const horaEmision = now.toTimeString().split(' ')[0];
 
-        // D. Insertar el boleto oficial confirmado en la tabla tickets
+        // D. Insertar el boleto oficial con TODOS los campos poblados
         await query(
           `INSERT INTO public.tickets
-            (ticket_id, id_obra, obra, funcion, sala, asiento, fecha_funcion,
-             precio_usd, precio_ves, tasa_bcv, ref_pago, nombre_cliente, email_cliente,
-             estado, utilizado, created_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, NOW())`,
+            (ticket_id, id_usuario, usuario_uuid, id_obra, id_cartelera,
+             nombre_cliente, email_cliente, telefono_cliente,
+             obra, funcion, sala, asiento,
+             fecha_funcion, hora_funcion, fecha_emision, hora_emision,
+             precio_usd, precio_ves, precio_unitario, precio_total, total_usd,
+             cantidad, tasa_bcv, metodo_pago, ref_pago, referencia_pago,
+             estado, utilizado, usado, created_at, updated_at)
+           VALUES
+            ($1, $2, $3, $4, $5,
+             $6, $7, $8,
+             $9, $10, $11, $12,
+             $13, $14, $15, $16,
+             $17, $18, $19, $20, $21,
+             $22, $23, $24, $25, $26,
+             $27, $28, $29, NOW(), NOW())`,
           [
             ticketId,
+            usuarioId || null,
+            usuarioId || null,
             idObra,
+            idObra,
+            clienteNombre,
+            clienteEmail,
+            clienteTelefono,
             nombreObra,
             funcion,
             sala,
             asiento,
-            fechaFuncion || now.toISOString().split('T')[0],
+            fechaFuncionFinal,
+            horaFuncion,
+            fechaEmision,
+            horaEmision,
             precioUsd,
             precioVes,
+            precioUsd,
+            precioUsd,
+            precioUsd,
+            1,
             Number(data.exchangeRate || 1),
+            metodoUsado,
             `PL-${referenciaBancaria}`,
-            data.payer?.name || pagoExistente?.customer_nombre || 'Espectador',
-            data.payer?.email || pagoExistente?.customer_email || '',
+            `PL-${referenciaBancaria}`,
             'valido',
+            false,
             false,
           ]
         );
 
-        logger.info('Boleto emitido exitosamente por Webhook de PagoLink', {
+        try {
+          await query(
+            `UPDATE public.carteleras SET butacas_disponibles = GREATEST(0, COALESCE(butacas_disponibles, 80) - 1) WHERE id = $1`,
+            [idObra]
+          );
+        } catch {
+          // Fail-open
+        }
+
+        logger.info('Boleto emitido exitosamente con datos completos por Webhook de PagoLink', {
           ticketId,
           sessionId,
           asiento,
