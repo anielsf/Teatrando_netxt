@@ -66,18 +66,36 @@ export async function POST(req: Request) {
       const now = new Date();
       const ticketId = pagoExistente?.ticket_id || `TCK-${now.getTime().toString(36).toUpperCase()}`;
 
-      // A. Actualizar estado del pago en pagos_pagolink
-      await supabase
-        .from('pagos_pagolink')
-        .update({
-          estado: 'pagado',
-          ticket_id: ticketId,
-          metodo_usado: metodoUsado,
-          referencia_bancaria: String(referenciaBancaria),
-          actualizado_en: now.toISOString(),
-          metadata: { ...pagoExistente?.metadata, webhook_data: data },
-        })
-        .eq('session_id', sessionId);
+      // A. Guardar o actualizar registro en pagos_pagolink (Upsert garantizado)
+      try {
+        await supabase
+          .from('pagos_pagolink')
+          .upsert(
+            {
+              session_id: sessionId,
+              numero_cobro: String(data.number || pagoExistente?.numero_cobro || ''),
+              ticket_id: ticketId,
+              id_obra: idObra || null,
+              usuario_id: usuarioId || null,
+              asiento: asiento || 'A1',
+              fecha_funcion: fechaFuncion || now.toISOString().split('T')[0],
+              monto_usd: Number(data.amount || pagoExistente?.monto_usd || 15),
+              tasa_bcv: Number(data.exchangeRate || pagoExistente?.tasa_bcv || 1),
+              monto_ves: Number(data.amountVes || pagoExistente?.monto_ves || 0),
+              estado: 'pagado',
+              metodo_usado: metodoUsado,
+              referencia_bancaria: String(referenciaBancaria),
+              customer_nombre: data.payer?.name || pagoExistente?.customer_nombre || 'Espectador',
+              customer_email: data.payer?.email || pagoExistente?.customer_email || null,
+              ambiente: data.environment || pagoExistente?.ambiente || 'test',
+              actualizado_en: now.toISOString(),
+              metadata: { ...pagoExistente?.metadata, webhook_data: data },
+            },
+            { onConflict: 'session_id' }
+          );
+      } catch (errUpsert) {
+        logger.warn('Error en upsert de pagos_pagolink en webhook', { errUpsert });
+      }
 
       // B. Verificar si el ticket ya existe para evitar duplicados
       const existingTicket = await query(
