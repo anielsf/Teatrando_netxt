@@ -158,6 +158,8 @@ export async function POST(req: Request) {
         usuario_id: String(user.id),
         modo: 'pagolink_hosted',
         precio_usd: precioUsd.toFixed(2),
+        tasa_bcv: tasaBcv.toFixed(2),
+        monto_ves: (Math.round(precioUsd * tasaBcv * 100) / 100).toFixed(2),
       },
       successUrl: successUrl.toString(),
     };

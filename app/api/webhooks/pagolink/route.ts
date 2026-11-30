@@ -13,6 +13,7 @@
 import { query } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
+import { obtenerTasaBCV } from '@/lib/tasaBcv';
 
 export async function POST(req: Request) {
   try {
@@ -66,6 +67,35 @@ export async function POST(req: Request) {
       const now = new Date();
       const ticketId = pagoExistente?.ticket_id || `TCK-${now.getTime().toString(36).toUpperCase()}`;
 
+      // Resolver tasa BCV y monto en Bolívares de forma confiable
+      let tasaBcvFinal = Number(
+        (Number(data.exchangeRate) > 1 && data.exchangeRate) ||
+        (Number(metadata.tasa_bcv) > 1 && metadata.tasa_bcv) ||
+        (Number(pagoExistente?.tasa_bcv) > 1 && pagoExistente?.tasa_bcv) ||
+        0
+      );
+
+      if (!Number.isFinite(tasaBcvFinal) || tasaBcvFinal <= 1) {
+        try {
+          const tasaRes = await obtenerTasaBCV();
+          if (tasaRes.ok && Number(tasaRes.tasa) > 1) {
+            tasaBcvFinal = Number(tasaRes.tasa);
+          }
+        } catch {
+          // continuar con fallback
+        }
+      }
+      if (!Number.isFinite(tasaBcvFinal) || tasaBcvFinal <= 0) {
+        tasaBcvFinal = 1;
+      }
+
+      const montoUsdBase = Number(data.amount || metadata.precio_usd || pagoExistente?.monto_usd || 15);
+      const montoVesDirecto = Number(data.amountVes || metadata.monto_ves || pagoExistente?.monto_ves || 0);
+      const montoVesFinal =
+        montoVesDirecto > 0 && (tasaBcvFinal <= 1 || montoVesDirecto !== montoUsdBase)
+          ? Math.round(montoVesDirecto * 100) / 100
+          : Math.round(montoUsdBase * tasaBcvFinal * 100) / 100;
+
       // A. Guardar o actualizar registro en pagos_pagolink (Upsert garantizado)
       try {
         await supabase
@@ -79,9 +109,9 @@ export async function POST(req: Request) {
               usuario_id: usuarioId || null,
               asiento: asiento || 'A1',
               fecha_funcion: fechaFuncion || now.toISOString().split('T')[0],
-              monto_usd: Number(data.amount || pagoExistente?.monto_usd || 15),
-              tasa_bcv: Number(data.exchangeRate || pagoExistente?.tasa_bcv || 1),
-              monto_ves: Number(data.amountVes || pagoExistente?.monto_ves || 0),
+              monto_usd: montoUsdBase,
+              tasa_bcv: tasaBcvFinal,
+              monto_ves: montoVesFinal,
               estado: 'pagado',
               metodo_usado: metodoUsado,
               referencia_bancaria: String(referenciaBancaria),
@@ -115,8 +145,11 @@ export async function POST(req: Request) {
         const funcion = obraDB?.funcion || 'Función Principal';
         const sala = obraDB?.sala || 'Sala Principal';
         const horaFuncion = obraDB?.hora || '19:00';
-        const precioUsd = Number(obraDB?.precio_usd || data.amount || 15);
-        const precioVes = Number(data.amountVes || (precioUsd * (data.exchangeRate || 1)));
+        const precioUsd = Number(obraDB?.precio_usd || montoUsdBase);
+        const precioVes =
+          montoVesDirecto > 0 && (tasaBcvFinal <= 1 || montoVesDirecto !== precioUsd)
+            ? Math.round(montoVesDirecto * 100) / 100
+            : Math.round(precioUsd * tasaBcvFinal * 100) / 100;
         const clienteNombre = data.payer?.name || pagoExistente?.customer_nombre || 'Aniel Soler';
         const clienteEmail = data.payer?.email || pagoExistente?.customer_email || '';
         const clienteTelefono = data.payer?.phone || pagoExistente?.customer_phone || null;
@@ -165,7 +198,7 @@ export async function POST(req: Request) {
             precioUsd,
             precioUsd,
             1,
-            Number(data.exchangeRate || 1),
+            tasaBcvFinal,
             metodoUsado,
             `PL-${referenciaBancaria}`,
             `PL-${referenciaBancaria}`,
