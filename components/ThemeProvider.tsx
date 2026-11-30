@@ -61,30 +61,30 @@ function applyThemeToCSSVars(tema: SeasonalTheme) {
   let panelSunken: string;
   let sombraCard: string;
 
-  if (cfg.panel) {
-    // Configuración explícita desde JSONB (ej. Microteatral Neón)
+  if (esTemaClaro) {
+    // Tema claro: siempre superficies claras y bordes sutiles oscuros (evita tarjetas oscuras en modo claro)
+    superficie  = '#FFFFFF';
+    panelAlt    = '#F3F4F6';
+    panelSunken = '#E5E7EB';
+    borde       = 'rgba(15, 23, 42, 0.12)';
+    textoMuted  = '#64748B';
+    sombraCard  = '0 4px 20px rgba(15, 23, 42, 0.08)';
+  } else if (cfg.panel) {
+    // Tema oscuro con configuración explícita desde JSONB
     superficie   = cfg.panel;
-    panelAlt     = cfg.panel_alt    || superficie;
-    panelSunken  = cfg.panel_sunken || superficie;
-    borde        = cfg.line         || 'rgba(255,255,255,0.08)';
+    panelAlt     = cfg.panel_alt    || '#37205E';
+    panelSunken  = cfg.panel_sunken || '#150A26';
+    borde        = cfg.line         || 'rgba(255, 255, 255, 0.12)';
     textoMuted   = cfg.text_muted   || tema.color_texto_suave;
-    sombraCard   = '0 4px 24px rgba(0,0,0,0.5)';
-  } else if (esTemaClaro) {
-    // Tema claro — superficies con mezcla blanca
-    superficie  = '#ffffff';
-    panelAlt    = '#f0f0f0';
-    panelSunken = '#e8e8e8';
-    borde       = 'rgba(0,0,0,0.12)';
-    textoMuted  = '#888888';
-    sombraCard  = '0 2px 16px rgba(0,0,0,0.10)';
+    sombraCard   = '0 8px 32px rgba(15, 7, 30, 0.55)';
   } else {
-    // Tema oscuro estándar — superficies ligeramente más claras que el fondo
-    superficie  = tema.color_secundario;
-    panelAlt    = '#2a322e';
-    panelSunken = '#1a201d';
-    borde       = 'rgba(255,255,255,0.10)';
+    // Tema oscuro estándar (Sistema Visual Teatrando)
+    superficie  = tema.color_fondo.toUpperCase() === '#1E1035' ? '#2A174A' : tema.color_secundario;
+    panelAlt    = tema.color_fondo.toUpperCase() === '#1E1035' ? '#37205E' : '#2a322e';
+    panelSunken = tema.color_fondo.toUpperCase() === '#1E1035' ? '#150A26' : '#1a201d';
+    borde       = tema.color_fondo.toUpperCase() === '#1E1035' ? '#4C2E7D' : 'rgba(255,255,255,0.12)';
     textoMuted  = tema.color_texto_suave;
-    sombraCard  = '0 4px 24px rgba(0,0,0,0.5)';
+    sombraCard  = '0 8px 32px rgba(15, 7, 30, 0.55)';
   }
 
   root.style.setProperty('--color-superficie', superficie);
@@ -93,6 +93,18 @@ function applyThemeToCSSVars(tema: SeasonalTheme) {
   root.style.setProperty('--panel-alt',         panelAlt);
   root.style.setProperty('--panel-sunken',      panelSunken);
   root.style.setProperty('--sombra-card',       sombraCard);
+
+  // Sincronizar tokens del Sistema Visual Teatrando para armonía total
+  root.style.setProperty('--bg-primary',        tema.color_fondo);
+  root.style.setProperty('--bg-surface',        superficie);
+  root.style.setProperty('--bg-elevated',       panelAlt);
+  root.style.setProperty('--bg-footer',         panelSunken);
+  root.style.setProperty('--border-subtle',     borde);
+  root.style.setProperty('--brand-crimson',     tema.color_primario);
+  root.style.setProperty('--brand-spotlight',   tema.color_acento);
+  root.style.setProperty('--text-primary',      tema.color_texto);
+  root.style.setProperty('--text-secondary',    tema.color_texto_suave);
+  root.style.setProperty('--text-muted',        textoMuted);
 
   // Resplandor dinámico basado en el color primario
   root.style.setProperty(
@@ -110,20 +122,51 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { tema, setTema } = useAppStore();
 
   useEffect(() => {
-    // Aplicar tema guardado inmediatamente
-    applyThemeToCSSVars(tema);
+    // Aplicar el Sistema Visual Teatrando oficial desde globals.css
+    const temaOficial: SeasonalTheme = {
+      ...tema,
+      color_primario: '#E11D48',
+      color_secundario: '#BE123C',
+      color_acento: '#FBBF24',
+      color_fondo: '#1E1035',
+      color_texto: '#FFFBEB',
+      color_texto_suave: '#CBD5E1',
+      border_radius: '10px',
+      font_familia: 'Plus Jakarta Sans',
+    };
+    setTema(temaOficial);
+    applyThemeToCSSVars(temaOficial);
 
     // Cargar el tema activo desde la API
+    // ⚠️  REGLA: si la DB devuelve un tema con color_fondo CLARO (lavender, blanco, etc.)
+    //    y no hay una sesión de Admin activa, NO lo aplicamos — el tema oscuro oficial
+    //    es el predeterminado permanente de la plataforma.
     fetch('/api/temas')
       .then((res) => res.json())
       .then((temaActivo) => {
-        if (temaActivo?.color_primario) {
+        if (!temaActivo?.color_primario) return;
+
+        // Calcular luminancia del fondo recibido
+        const h = (temaActivo.color_fondo || '#000000').replace('#', '').slice(0, 6);
+        const r = parseInt(h.slice(0, 2), 16) / 255;
+        const g = parseInt(h.slice(2, 4), 16) / 255;
+        const b = parseInt(h.slice(4, 6), 16) / 255;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const esClaro = lum > 0.5;
+
+        // Solo aplicar si es oscuro, o si el usuario es admin
+        // (los admins pueden previsualizar temas claros en /admin)
+        const esAdmin = typeof document !== 'undefined' &&
+          document.cookie.includes('teatrando_role=admin');
+
+        if (!esClaro || esAdmin) {
           setTema(temaActivo);
           applyThemeToCSSVars(temaActivo);
         }
+        // Si es claro y no es admin → mantener el tema oficial oscuro ya aplicado
       })
       .catch(() => {
-        // Mantener el tema por defecto si la API falla
+        // Mantener el tema oficial por defecto si la API falla
       });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
