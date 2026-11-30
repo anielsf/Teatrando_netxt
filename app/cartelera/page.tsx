@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic';
 import { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { Modal } from '@/components/Modal';
+import { CarteleraGridSkeleton } from '@/components/Skeletons';
 import { CriticReviewSection } from '@/components/CriticReviewSection';
 import { useCartelera } from '@/hooks/useCartelera';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -74,11 +75,7 @@ export default function CarteleraPage() {
           </div>
 
           {/* Estado de carga / error */}
-          {loading && (
-            <div style={{ textAlign: 'center', padding: '3rem' }}>
-              <div className="spinner" style={{ margin: '0 auto' }} />
-            </div>
-          )}
+          {loading && <CarteleraGridSkeleton count={6} />}
           {error && <p style={{ color: '#ff8099' }}>⚠️ {error}</p>}
 
           {/* Grid de carteleras */}
