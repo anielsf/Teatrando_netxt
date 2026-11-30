@@ -61,7 +61,14 @@ export default function CheckoutPage() {
     fetch('/api/config-pago')
       .then((r) => r.json())
       .then((data) => {
-        if (data?.modo) setModoPasarela(data.modo);
+        if (data?.modo) {
+          setModoPasarela(data.modo);
+          if (data.modo === 'pagolink_hosted') {
+            setMetodoPago('pasarela');
+          } else {
+            setMetodoPago((prev) => (prev === 'pasarela' ? 'pagomovil' : prev));
+          }
+        }
       })
       .catch(() => {});
   }, []);
@@ -676,92 +683,104 @@ export default function CheckoutPage() {
                   Paga seguro en Bolívares mediante Pago Móvil interbancario o transferencia nacional.
                 </p>
 
-                {/* Métodos de Pago: Pasarela API principal + desplegable para otros métodos */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.5rem' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMetodoPago('pasarela');
-                    }}
-                    className={`btn ${metodoPago === 'pasarela' ? 'btn-primario' : 'btn-secundario'}`}
-                    style={{
-                      width: '100%',
-                      fontSize: '0.95rem',
-                      padding: '0.8rem 1rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      fontWeight: 700,
-                    }}
-                  >
-                    <span>⚡ Pasarela API / PagoLink (Recomendado)</span>
-                    {metodoPago === 'pasarela' && <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>✓ Seleccionado</span>}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setMostrarOtrosMetodos((prev) => !prev)}
-                    className="btn btn-secundario"
-                    style={{
-                      width: '100%',
-                      fontSize: '0.82rem',
-                      padding: '0.55rem 0.9rem',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      opacity: 0.9,
-                    }}
-                  >
-                    <span>
-                      Otros métodos de pago
-                      {metodoPago !== 'pasarela' && (
-                        <strong style={{ marginLeft: '0.4rem', color: 'var(--color-primario)' }}>
-                          ({metodoPago === 'pagomovil' ? 'Pago Móvil' : metodoPago === 'transferencia' ? 'Transferencia' : 'Binance / Cripto'})
-                        </strong>
-                      )}
-                    </span>
-                    <span>{mostrarOtrosMetodos ? '▲' : '▼'}</span>
-                  </button>
-
-                  {mostrarOtrosMetodos && (
-                    <div
+                {/* Métodos de Pago: solo muestra el método habilitado desde el panel Admin */}
+                {modoPasarela === 'pagolink_hosted' ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setMetodoPago('pasarela')}
+                      className="btn btn-primario"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
-                        gap: '0.5rem',
-                        padding: '0.75rem',
-                        borderRadius: 'var(--border-radius)',
-                        background: 'color-mix(in srgb, var(--color-primario) 6%, transparent)',
-                        border: '1px solid var(--color-borde)',
+                        width: '100%',
+                        fontSize: '0.95rem',
+                        padding: '0.8rem 1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontWeight: 700,
                       }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setMetodoPago('pagomovil')}
-                        className={`btn ${metodoPago === 'pagomovil' ? 'btn-primario' : 'btn-secundario'}`}
-                        style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
+                      <span>⚡ Pasarela API / PagoLink</span>
+                      <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>✓ Activo</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.5rem' }}>
+                    <button
+                      type="button"
+                      onClick={() => setMetodoPago('pagomovil')}
+                      className={`btn ${metodoPago === 'pagomovil' ? 'btn-primario' : 'btn-secundario'}`}
+                      style={{
+                        width: '100%',
+                        fontSize: '0.95rem',
+                        padding: '0.8rem 1rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontWeight: 700,
+                      }}
+                    >
+                      <span>📱 Pago Móvil (Recomendado)</span>
+                      {metodoPago === 'pagomovil' && <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>✓ Seleccionado</span>}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMostrarOtrosMetodos((prev) => !prev)}
+                      className="btn btn-secundario"
+                      style={{
+                        width: '100%',
+                        fontSize: '0.82rem',
+                        padding: '0.55rem 0.9rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        opacity: 0.9,
+                      }}
+                    >
+                      <span>
+                        Otros métodos de pago
+                        {metodoPago !== 'pagomovil' && (
+                          <strong style={{ marginLeft: '0.4rem', color: 'var(--color-primario)' }}>
+                            ({metodoPago === 'transferencia' ? 'Transferencia' : 'Binance / Cripto'})
+                          </strong>
+                        )}
+                      </span>
+                      <span>{mostrarOtrosMetodos ? '▲' : '▼'}</span>
+                    </button>
+
+                    {mostrarOtrosMetodos && (
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                          gap: '0.5rem',
+                          padding: '0.75rem',
+                          borderRadius: 'var(--border-radius)',
+                          background: 'color-mix(in srgb, var(--color-primario) 6%, transparent)',
+                          border: '1px solid var(--color-borde)',
+                        }}
                       >
-                        📱 Pago Móvil
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMetodoPago('transferencia')}
-                        className={`btn ${metodoPago === 'transferencia' ? 'btn-primario' : 'btn-secundario'}`}
-                        style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
-                      >
-                        🏦 Transferencia
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setMetodoPago('binance')}
-                        className={`btn ${metodoPago === 'binance' ? 'btn-primario' : 'btn-secundario'}`}
-                        style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
-                      >
-                        🪙 Binance / Cripto
-                      </button>
-                    </div>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => setMetodoPago('transferencia')}
+                          className={`btn ${metodoPago === 'transferencia' ? 'btn-primario' : 'btn-secundario'}`}
+                          style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
+                        >
+                          🏦 Transferencia
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setMetodoPago('binance')}
+                          className={`btn ${metodoPago === 'binance' ? 'btn-primario' : 'btn-secundario'}`}
+                          style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
+                        >
+                          🪙 Binance / Cripto
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Datos del receptor según el método */}
                 {metodoPago === 'pasarela' && modoPasarela === 'pagolink_hosted' && (
