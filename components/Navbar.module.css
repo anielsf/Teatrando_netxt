@@ -111,7 +111,109 @@
   flex-shrink: 0;
 }
 
+.mobileMenuBtn {
+  display: none;
+  background: color-mix(in srgb, var(--color-primario) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-primario) 35%, transparent);
+  color: var(--color-texto);
+  border-radius: var(--border-radius);
+  padding: 0.45rem 0.75rem;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.mobileUserBar {
+  display: none;
+}
+
+.mobileDrawer {
+  display: none;
+}
+
 @media (max-width: 768px) {
+  .navbar {
+    padding: 0.6rem 0 0;
+  }
+
+  .contenedor {
+    padding: 0 1rem 0.6rem;
+  }
+
   .navLinks { display: none; }
-  .userName { display: none; }
+  .userArea { display: none; }
+
+  .mobileMenuBtn {
+    display: inline-flex;
+  }
+
+  .mobileUserBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--color-borde);
+    background: color-mix(in srgb, var(--color-primario) 6%, var(--color-fondo));
+    flex-wrap: wrap;
+  }
+
+  .mobileUserLeft {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  .mobileUserRight {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+  }
+
+  .mobileUserName {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--color-texto);
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mobileDrawer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--color-borde);
+    background: var(--color-fondo);
+  }
+
+  .mobileNavLink {
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--border-radius);
+    color: var(--color-texto-suave);
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid transparent;
+    transition: all 0.2s ease;
+  }
+
+  .mobileNavLink.activo {
+    color: var(--color-primario);
+    background: color-mix(in srgb, var(--color-primario) 12%, transparent);
+    border-color: color-mix(in srgb, var(--color-primario) 30%, transparent);
+  }
 }

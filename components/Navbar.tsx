@@ -17,6 +17,7 @@ export function Navbar() {
   const { user, isAuthenticated, isAdmin, isGrupoTH, logout } = useAuth();
   const pathname = usePathname();
   const [modalSuscripcionOpen, setModalSuscripcionOpen] = useState(false);
+  const [menuMovilAbierto, setMenuMovilAbierto] = useState(false);
 
   const navLinks = [
     { href: '/', label: 'Inicio', show: true },
@@ -109,7 +110,94 @@ export function Navbar() {
               </Link>
             )}
           </div>
+
+          {/* Botón hamburguesa solo visible en móvil */}
+          <button
+            type="button"
+            className={styles.mobileMenuBtn}
+            onClick={() => setMenuMovilAbierto((prev) => !prev)}
+            aria-label={menuMovilAbierto ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuMovilAbierto}
+          >
+            <span>{menuMovilAbierto ? '✕' : '☰'}</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>Menú</span>
+          </button>
         </div>
+
+        {/* Segunda barra solo móvil: Suscripciones, Suscripción actual, Nombre del cliente y Salir */}
+        <div className={styles.mobileUserBar}>
+          <div className={styles.mobileUserLeft}>
+            <button
+              type="button"
+              onClick={() => setModalSuscripcionOpen(true)}
+              style={{
+                background: 'color-mix(in srgb, var(--color-primario) 15%, transparent)',
+                border: '1px solid var(--color-primario)',
+                color: 'var(--color-primario)',
+                padding: '0.32rem 0.65rem',
+                borderRadius: 'var(--border-radius)',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              ★ Suscripciones
+            </button>
+
+            {isAuthenticated && user && (
+              <>
+                <span className={styles.userBadge} style={{ fontSize: '0.72rem', padding: '0.18rem 0.5rem' }}>
+                  {rolBadge[user.rol] || user.rol}
+                </span>
+                <span className={styles.mobileUserName}>{user.nombre}</span>
+              </>
+            )}
+          </div>
+
+          <div className={styles.mobileUserRight}>
+            {isAuthenticated && user ? (
+              <button
+                type="button"
+                onClick={logout}
+                className="btn btn-secundario"
+                style={{ fontSize: '0.76rem', padding: '0.32rem 0.7rem' }}
+              >
+                Salir
+              </button>
+            ) : (
+              <Link
+                href="/auth"
+                className="btn btn-primario"
+                style={{ fontSize: '0.76rem', padding: '0.32rem 0.75rem' }}
+              >
+                Iniciar Sesión
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Menú desplegable solo móvil */}
+        {menuMovilAbierto && (
+          <div className={styles.mobileDrawer}>
+            {navLinks
+              .filter((l) => l.show)
+              .map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMenuMovilAbierto(false)}
+                  className={`${styles.mobileNavLink} ${pathname === link.href ? styles.activo : ''}`}
+                >
+                  <span>{link.label}</span>
+                  <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>›</span>
+                </Link>
+              ))}
+          </div>
+        )}
       </nav>
 
       {/* Modal interactivo de Suscripciones */}
