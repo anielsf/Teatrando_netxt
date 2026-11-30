@@ -12,6 +12,22 @@ async function GET(req: Request) {
   if (authResult instanceof Response) return authResult;
 
   const url = new URL(req.url);
+  const recientes = url.searchParams.get('recientes');
+
+  if (recientes === 'true') {
+    const rows = await query(
+      `SELECT t.ticket_id, t.estado, t.utilizado, t.fecha_utilizacion, t.validado_por,
+              t.asiento, t.nombre_cliente, t.hora_funcion, t.fecha_funcion,
+              c.obra
+       FROM public.tickets t
+       LEFT JOIN public.carteleras c ON t.id_obra = c.id
+       WHERE t.utilizado = true OR t.estado = 'canjeado'
+       ORDER BY t.fecha_utilizacion DESC NULLS LAST, t.updated_at DESC
+       LIMIT 15`
+    );
+    return Response.json(rows);
+  }
+
   const idsRaw = url.searchParams.get('ids') || '';
   const ids = idsRaw
     .split(',')

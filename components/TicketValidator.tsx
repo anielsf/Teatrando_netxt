@@ -8,7 +8,7 @@ interface TicketValidatorProps {
   onTicketValidado?: () => void;
 }
 
-// Estado en vivo de un ticket consultado en la DB
+// Estado en vivo de un ticket o lectura consultada en la DB
 interface TicketLive {
   ticket_id: string;
   obra?: string;
@@ -21,6 +21,9 @@ interface TicketLive {
   precio_usd?: number;
   fecha_funcion?: string;
   hora_funcion?: string;
+  origen?: 'qr' | 'manual';
+  resultadoTipo?: 'canjeado' | 'membresia' | 'duplicado' | 'invalido';
+  detalleExtra?: string;
 }
 
 export function TicketValidator({ userRole, userName, onTicketValidado }: TicketValidatorProps) {
@@ -54,9 +57,26 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
     }
   }, []);
 
-  // Iniciar polling cada 4 s cuando hay tickets en el historial
+  // Cargar últimos boletos validados de la DB al iniciar
   useEffect(() => {
-    const ids = historialValidaciones.map((t) => t.ticket_id).filter(Boolean);
+    fetch('/api/tickets/estado?recientes=true')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows: TicketLive[]) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setHistorialValidaciones(
+            rows.map((r) => ({ ...r, resultadoTipo: 'canjeado' }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Iniciar polling cada 4 s cuando hay tickets reales en el historial
+  useEffect(() => {
+    const ids = historialValidaciones
+      .filter((t) => t.resultadoTipo === 'canjeado' || t.resultadoTipo === 'duplicado' || !t.resultadoTipo)
+      .map((t) => t.ticket_id)
+      .filter(Boolean);
     if (ids.length === 0) return;
 
     actualizarTicketsVivos(ids); // primera carga inmediata
@@ -122,7 +142,7 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
             const valorQR = barcodes[0].rawValue;
             detenerCamara();
             setCodigoInput(valorQR);
-            procesarValidacion(valorQR);
+            procesarValidacion(valorQR, 'qr');
           }
         } catch {
           // ignorar frame fallido
@@ -134,7 +154,7 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
     }
   };
 
-  const procesarValidacion = async (codigo: string) => {
+  const procesarValidacion = async (codigo: string, origen: 'qr' | 'manual' = 'manual') => {
     const limpio = codigo.trim();
     if (!limpio) return;
 
@@ -142,18 +162,22 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
     setError(null);
     setResultado(null);
 
-    try {
-      // Si el código proviene de un payload JSON escaneado
-      let ticketId = limpio;
-      if (limpio.startsWith('{') && limpio.endsWith('}')) {
-        try {
-          const parsed = JSON.parse(limpio);
-          ticketId = parsed.ticket || parsed.ticket_id || parsed.ticketId || limpio;
-        } catch {
-          // continuar con texto plano
-        }
+    // Extraer identificador si viene en JSON
+    let ticketId = limpio;
+    if (limpio.startsWith('{') && limpio.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(limpio);
+        ticketId = parsed.ticket || parsed.ticket_id || parsed.ticketId || limpio;
+      } catch {
+        // continuar con texto plano
       }
+    }
 
+    const agregarAlHistorial = (item: TicketLive) => {
+      setHistorialValidaciones((prev) => [item, ...prev.slice(0, 19)]);
+    };
+
+    try {
       const res = await fetch('/api/tickets/validar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -165,17 +189,67 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
       if (!res.ok) {
         if (data.yaUtilizado) {
           setResultado({ yaUtilizado: true, ...data });
+          agregarAlHistorial({
+            ticket_id: data.ticket?.ticket_id || ticketId.toUpperCase(),
+            obra: data.ticket?.obra || data.suscripcion?.plan || 'Registro ya canjeado',
+            asiento: data.ticket?.asiento,
+            nombre_cliente: data.ticket?.nombre_cliente || data.suscripcion?.usuario,
+            fecha_utilizacion: data.ticket?.fecha_utilizacion || new Date().toISOString(),
+            validado_por: data.ticket?.validado_por,
+            utilizado: true,
+            origen,
+            resultadoTipo: 'duplicado',
+            detalleExtra: data.mensaje || 'Ya utilizado / expirado',
+          });
         } else {
-          setError(data.error || 'No se pudo validar el boleto.');
+          const msgError = data.error || 'No se pudo validar el boleto.';
+          setError(msgError);
+          agregarAlHistorial({
+            ticket_id: ticketId.toUpperCase(),
+            obra: 'Código no válido',
+            nombre_cliente: msgError,
+            fecha_utilizacion: new Date().toISOString(),
+            origen,
+            resultadoTipo: 'invalido',
+          });
         }
+      } else if (data.esSuscripcion) {
+        setResultado({ success: true, ...data });
+        agregarAlHistorial({
+          ticket_id: String(data.suscripcion?.id || ticketId).toUpperCase(),
+          obra: `Membresía: ${data.suscripcion?.plan || 'VIP'}`,
+          nombre_cliente: data.suscripcion?.usuario || data.suscripcion?.email,
+          fecha_utilizacion: new Date().toISOString(),
+          validado_por: userName,
+          origen,
+          resultadoTipo: 'membresia',
+        });
+        setCodigoInput('');
+        if (onTicketValidado) onTicketValidado();
       } else {
         setResultado({ success: true, ...data });
-        setHistorialValidaciones((prev) => [data.ticket, ...prev.slice(0, 9)]);
+        agregarAlHistorial({
+          ...(data.ticket || { ticket_id: ticketId.toUpperCase() }),
+          fecha_utilizacion: data.ticket?.fecha_utilizacion || new Date().toISOString(),
+          validado_por: data.ticket?.validado_por || userName,
+          utilizado: true,
+          origen,
+          resultadoTipo: 'canjeado',
+        });
         setCodigoInput('');
         if (onTicketValidado) onTicketValidado();
       }
     } catch (err: any) {
-      setError('Error al conectar con el servidor: ' + err.message);
+      const msg = 'Error al conectar con el servidor: ' + err.message;
+      setError(msg);
+      agregarAlHistorial({
+        ticket_id: ticketId.toUpperCase(),
+        obra: 'Error de conexión',
+        nombre_cliente: err.message,
+        fecha_utilizacion: new Date().toISOString(),
+        origen,
+        resultadoTipo: 'invalido',
+      });
     } finally {
       setValidando(false);
     }
@@ -183,7 +257,7 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    procesarValidacion(codigoInput);
+    procesarValidacion(codigoInput, 'manual');
   };
 
   return (
@@ -401,47 +475,69 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
             Aún no se han escaneado boletos en esta sesión.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 350, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 380, overflowY: 'auto' }}>
             {historialValidaciones.map((t, idx) => {
-              const vivo = ticketsVivos[t.ticket_id] || t;
-              const canjeado = vivo.utilizado || vivo.estado === 'canjeado';
+              const vivo = (t.resultadoTipo === 'canjeado' || t.resultadoTipo === 'duplicado' || !t.resultadoTipo)
+                ? (ticketsVivos[t.ticket_id] || t)
+                : t;
+
+              const tipo = t.resultadoTipo || (vivo.utilizado || vivo.estado === 'canjeado' ? 'canjeado' : 'canjeado');
+
+              const badgeStyle =
+                tipo === 'membresia'
+                  ? { bg: 'rgba(251,191,36,0.16)', color: '#fbbf24', border: 'rgba(251,191,36,0.45)', label: '★ MEMBRESÍA' }
+                  : tipo === 'duplicado'
+                  ? { bg: 'rgba(234,179,8,0.16)', color: '#facc15', border: 'rgba(234,179,8,0.45)', label: '⚠ YA CANJEADO' }
+                  : tipo === 'invalido'
+                  ? { bg: 'rgba(239,68,68,0.16)', color: '#f87171', border: 'rgba(239,68,68,0.45)', label: '✕ INVÁLIDO' }
+                  : { bg: 'rgba(34,197,94,0.15)', color: '#4ade80', border: 'rgba(34,197,94,0.4)', label: '✓ CANJEADO' };
+
               return (
                 <div
-                  key={idx}
+                  key={`${t.ticket_id}-${idx}`}
                   style={{
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    border: `1px solid ${canjeado ? 'rgba(34,197,94,0.35)' : 'var(--color-borde)'}`,
+                    background: 'var(--panel-alt, rgba(255, 255, 255, 0.03))',
+                    border: `1px solid ${badgeStyle.border}`,
                     borderRadius: 'var(--border-radius)',
-                    padding: '0.6rem 0.85rem',
+                    padding: '0.65rem 0.85rem',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    gap: '0.75rem',
                     transition: 'border-color 0.3s ease',
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-texto)' }}>{vivo.obra || t.obra}</div>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-texto)', display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span>{vivo.obra || t.obra || 'Entrada'}</span>
+                      {t.origen && (
+                        <span style={{ fontSize: '0.68rem', padding: '0.1rem 0.35rem', borderRadius: 4, background: 'rgba(255,255,255,0.06)', color: 'var(--color-texto-muted)' }}>
+                          {t.origen === 'qr' ? '📷 QR' : '⌨️ Manual'}
+                        </span>
+                      )}
+                    </div>
                     <div style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>
-                      Asiento <strong>{vivo.asiento || t.asiento}</strong> • {vivo.nombre_cliente || t.nombre_cliente}
+                      {vivo.asiento ? <>Asiento <strong>{vivo.asiento}</strong> • </> : null}
+                      {vivo.nombre_cliente || t.nombre_cliente || 'Sin titular'}
                     </div>
                     {vivo.fecha_utilizacion && (
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
-                        Canjeado: {new Date(vivo.fecha_utilizacion).toLocaleTimeString('es-VE')}
+                      <div style={{ fontSize: '0.72rem', color: 'var(--color-texto-muted)', marginTop: '0.15rem' }}>
+                        {new Date(vivo.fecha_utilizacion).toLocaleTimeString('es-VE')}
                         {vivo.validado_por && ` · por ${vivo.validado_por}`}
                       </div>
                     )}
                   </div>
-                  <div style={{ textAlign: 'right' }}>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <span
                       className="badge"
                       style={{
                         fontSize: '0.7rem',
-                        background: canjeado ? 'rgba(34,197,94,0.15)' : 'rgba(251,191,36,0.15)',
-                        color: canjeado ? '#4ade80' : '#fbbf24',
-                        border: `1px solid ${canjeado ? 'rgba(34,197,94,0.4)' : 'rgba(251,191,36,0.4)'}`,
+                        background: badgeStyle.bg,
+                        color: badgeStyle.color,
+                        border: `1px solid ${badgeStyle.border}`,
                       }}
                     >
-                      {canjeado ? '✓ CANJEADO' : '⟳ PROCESANDO'}
+                      {badgeStyle.label}
                     </span>
                     <div style={{ fontSize: '0.72rem', color: 'var(--color-primario)', marginTop: '0.2rem', fontFamily: 'monospace' }}>
                       {t.ticket_id}
