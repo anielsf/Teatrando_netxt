@@ -253,6 +253,102 @@ export default function CheckoutPage() {
     }
   };
 
+  // ── Impresión / PDF dedicado del boleto ──────────────────────────────────
+  const imprimirBoleto = async () => {
+    if (!ticketEmitido) return;
+    const t = ticketEmitido;
+
+    // Logo: fetch desde /logo.png → base64 (auto-actualizable: cambia el archivo y el PDF se actualiza)
+    let logoBase64 = '';
+    try {
+      const resp = await fetch('/logo.png');
+      const blob = await resp.blob();
+      logoBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    } catch { logoBase64 = ''; }
+
+    const estadoTexto = (t.utilizado || t.estado === 'canjeado')
+      ? 'CANJEADO (EXPIRADO)'
+      : t.estado === 'pendiente' ? 'PAGO EN REVISIÓN'
+      : t.estado === 'rechazado' ? 'PAGO RECHAZADO'
+      : 'VÁLIDO PARA ACCESO';
+    const estadoColor = (t.utilizado || t.estado === 'canjeado')
+      ? '#d97706' : t.estado === 'pendiente' ? '#f59e0b'
+      : t.estado === 'rechazado' ? '#dc2626' : '#16a34a';
+
+    const fechaFmt = t.fecha_funcion ? String(t.fecha_funcion).split('T')[0] : '';
+    const horaFmt  = t.hora_funcion  ? t.hora_funcion.slice(0, 5) : '';
+    const precioVESStr = t.precio_ves
+      ? `Bs. ${Number(t.precio_ves).toLocaleString('es-VE', { minimumFractionDigits: 2 })}`
+      : '';
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Boleto \u2013 ${t.obra} \u2013 ${t.ticket_id}</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Segoe UI',Arial,sans-serif; background:#fff; color:#1a0a2e; }
+    .ticket { max-width:480px; margin:20px auto; border:2.5px solid #7c3aed; border-radius:14px; overflow:hidden; box-shadow:0 4px 24px rgba(124,58,237,0.12); }
+    .header { background:linear-gradient(135deg,#1a0a2e 0%,#2d1668 100%); color:#fff; padding:1.4rem 1.5rem 1rem; text-align:center; }
+    .header-top { display:flex; align-items:center; justify-content:center; gap:0.5rem; margin-bottom:0.4rem; }
+    .header-top img { width:36px; height:36px; border-radius:6px; }
+    .logo-txt { font-size:1.1rem; font-weight:800; letter-spacing:0.08em; color:#e11d48; }
+    .obra-title { font-size:1.5rem; font-weight:700; color:#fbbf24; margin:0.3rem 0; }
+    .funcion-label { font-size:0.82rem; color:#c4b5fd; }
+    .estado-badge { display:inline-block; margin:0.8rem auto 0; padding:0.3rem 1rem; border-radius:999px; font-size:0.78rem; font-weight:700; letter-spacing:0.06em; background:${estadoColor}22; color:${estadoColor}; border:1.5px solid ${estadoColor}; }
+    .body { display:flex; gap:1.5rem; padding:1.4rem; align-items:flex-start; }
+    .qr-box img { width:140px; height:140px; display:block; border-radius:6px; }
+    .info-grid { flex:1; display:grid; gap:0.55rem; font-size:0.88rem; }
+    .label { font-size:0.72rem; color:#6b21a8; text-transform:uppercase; letter-spacing:0.06em; font-weight:600; }
+    .value { font-weight:700; color:#1a0a2e; font-size:0.95rem; }
+    .value.asiento { color:#16a34a; font-size:1.15rem; }
+    .value.tid { font-family:monospace; font-size:0.85rem; color:#7c3aed; }
+    .corte { border-top:2px dashed #c4b5fd; margin:0 1.5rem; }
+    .footer { background:#f5f0ff; border-top:1.5px dashed #c4b5fd; padding:0.75rem 1.5rem; font-size:0.72rem; color:#6b21a8; text-align:center; }
+    @media print { body { background:#fff; } .ticket { box-shadow:none; } }
+  </style>
+</head>
+<body>
+  <div class="ticket">
+    <div class="header">
+      <div class="header-top">
+        ${logoBase64 ? `<img src="${logoBase64}" alt="Teatrando" />` : ''}
+        <span class="logo-txt">TEATRANDO</span>
+      </div>
+      <div class="obra-title">${t.obra}</div>
+      <div class="funcion-label">${t.funcion || 'Funci\u00f3n Principal'} \u00b7 ${t.sala || 'Sala Principal'}</div>
+      <div class="estado-badge">${estadoTexto}</div>
+    </div>
+    <div class="body">
+      ${qrDataUrl ? `<div class="qr-box"><img src="${qrDataUrl}" alt="QR" /></div>` : ''}
+      <div class="info-grid">
+        <div><span class="label">Titular</span><div class="value">${t.nombre_cliente}</div></div>
+        <div><span class="label">Boleto N\u00ba</span><div class="value tid">${t.ticket_id}</div></div>
+        <div><span class="label">Fecha y Hora</span><div class="value">${fechaFmt}${horaFmt ? ' \u00b7 ' + horaFmt : ''}</div></div>
+        <div><span class="label">Asiento Asignado</span><div class="value asiento">\uD83E\uDE91 ${t.asiento}</div></div>
+        <div><span class="label">Pago</span><div class="value">$${t.precio_usd} USD${precioVESStr ? ' \u00b7 ' + precioVESStr : ''}</div></div>
+        <div><span class="label">Referencia</span><div class="value tid">${t.ref_pago}</div></div>
+      </div>
+    </div>
+    <div class="corte"></div>
+    <div class="footer">
+      Presentar en taquilla \u00b7 <strong>teatrando-netxt.vercel.app</strong><br/>
+      Boleto personal e intransferible. V\u00e1lido para una sola funci\u00f3n.
+    </div>
+  </div>
+  <script>window.onload = () => window.print();<\/script>
+</body>
+</html>`;
+
+    const ventana = window.open('', '_blank', 'width=620,height=720');
+    if (ventana) { ventana.document.write(html); ventana.document.close(); }
+  };
+
   if (!obra && !ticketEmitido) {
     return (
       <>
@@ -308,24 +404,35 @@ export default function CheckoutPage() {
               )}
             </div>
 
-            {/* Boleto Teatral Digital */}
+            {/* Boleto Teatral Digital — usa variables CSS del tema activo */}
             <div
               style={{
-                background: 'linear-gradient(135deg, #1f0b12 0%, #0d0507 100%)',
+                background: 'var(--color-panel, var(--color-superficie))',
                 border: '2px solid var(--color-primario)',
                 borderRadius: '16px',
                 padding: '2rem',
-                boxShadow: '0 20px 50px rgba(0,0,0,0.7), var(--sombra-glow)',
+                boxShadow: '0 8px 32px color-mix(in srgb, var(--color-primario) 18%, transparent)',
                 position: 'relative',
                 overflow: 'hidden',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px dashed var(--color-primario)', paddingBottom: '1.25rem', marginBottom: '1.25rem' }}>
+              {/* Franja decorativa superior con color del tema */}
+              <div style={{
+                position: 'absolute', top: 0, left: 0, right: 0, height: '5px',
+                background: 'linear-gradient(90deg, var(--color-primario), var(--color-acento), var(--color-secundario))',
+              }} />
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px dashed var(--color-borde)', paddingBottom: '1.25rem', marginBottom: '1.25rem', marginTop: '0.5rem' }}>
                 <div>
-                  <span style={{ color: 'var(--color-primario)', fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.15em' }}>
-                    🎭 Teatrando — Boleto Oficial
-                  </span>
-                  <h2 style={{ fontFamily: 'var(--font-familia)', color: '#fff', fontSize: '1.7rem', margin: '0.25rem 0' }}>
+                  {/* Logo + marca */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="Teatrando" style={{ width: 28, height: 28, borderRadius: 4, flexShrink: 0 }} />
+                    <span style={{ color: 'var(--color-primario)', fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.15em', fontWeight: 700 }}>
+                      Teatrando — Boleto Oficial
+                    </span>
+                  </div>
+                  <h2 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-texto)', fontSize: '1.7rem', margin: '0.1rem 0' }}>
                     {ticketEmitido.obra}
                   </h2>
                   <p style={{ color: 'var(--color-texto-suave)', margin: 0, fontSize: '0.9rem' }}>
@@ -333,17 +440,17 @@ export default function CheckoutPage() {
                   </p>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ color: 'var(--color-texto-muted)', fontSize: '0.75rem' }}>CÓDIGO DE TICKET</div>
-                  <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1.2rem', color: 'var(--color-acento)' }}>
+                  <div style={{ color: 'var(--color-texto-suave)', fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>Código de Ticket</div>
+                  <div style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '1.1rem', color: 'var(--color-acento)' }}>
                     {ticketEmitido.ticket_id}
                   </div>
                   <div style={{ marginTop: '0.4rem' }}>
                     {ticketEmitido.estado === 'valido' ? (
-                      <span style={{ background: 'rgba(34, 197, 94, 0.2)', color: '#4ade80', border: '1px solid #22c55e', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
+                      <span style={{ background: 'color-mix(in srgb, #22c55e 15%, transparent)', color: '#16a34a', border: '1px solid #22c55e', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
                         ✓ Pago Aprobado en Vivo
                       </span>
                     ) : (
-                      <span style={{ background: 'rgba(234, 179, 8, 0.2)', color: '#fde047', border: '1px solid #eab308', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
+                      <span style={{ background: 'color-mix(in srgb, #f59e0b 15%, transparent)', color: '#d97706', border: '1px solid #f59e0b', padding: '0.2rem 0.6rem', borderRadius: '4px', fontSize: '0.75rem', fontWeight: 600 }}>
                         ⏳ Pendiente de Auditoría
                       </span>
                     )}
@@ -354,30 +461,35 @@ export default function CheckoutPage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', alignItems: 'center' }}>
                 <div style={{ display: 'grid', gap: '0.75rem' }}>
                   <div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>ESPECTADOR:</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--color-texto-suave)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>Espectador:</span>
                     <div style={{ fontWeight: 600, color: 'var(--color-texto)' }}>{ticketEmitido.nombre_cliente}</div>
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>FECHA Y HORA:</span>
+                    <span style={{ fontSize: '0.72rem', color: 'var(--color-texto-suave)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>Fecha y Hora:</span>
                     <div style={{ fontWeight: 600, color: 'var(--color-texto)' }}>
                       {ticketEmitido.fecha_funcion ? String(ticketEmitido.fecha_funcion).split('T')[0] : ''} · {ticketEmitido.hora_funcion?.slice(0, 5) || '19:00'}
                     </div>
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>BUTACA ASIGNADA:</span>
-                    <div style={{ fontSize: '1.4rem', fontWeight: 700, color: '#4ade80' }}>
-                      Asiento {ticketEmitido.asiento}
+                    <span style={{ fontSize: '0.72rem', color: 'var(--color-texto-suave)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>Butaca Asignada:</span>
+                    <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--color-primario)', fontFamily: 'var(--font-familia)' }}>
+                      🪑 {ticketEmitido.asiento}
                     </div>
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>PAGO REGISTRADO:</span>
-                    <div style={{ color: 'var(--color-primario)', fontWeight: 600 }}>
-                      ${ticketEmitido.precio_usd} USD ({formatVES(ticketEmitido.precio_ves || 0)})
+                    <span style={{ fontSize: '0.72rem', color: 'var(--color-texto-suave)', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: 600 }}>Pago Registrado:</span>
+                    <div style={{ color: 'var(--color-primario)', fontWeight: 700, fontSize: '1.05rem' }}>
+                      ${ticketEmitido.precio_usd} USD
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--color-texto-muted)' }}>
+                    {ticketEmitido.precio_ves && (
+                      <div style={{ color: 'var(--color-texto-suave)', fontSize: '0.85rem' }}>
+                        {formatVES(ticketEmitido.precio_ves)}
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.75rem', color: 'var(--color-texto-suave)', marginTop: '0.1rem' }}>
                       Ref: {ticketEmitido.ref_pago}
                     </div>
                   </div>
@@ -385,9 +497,9 @@ export default function CheckoutPage() {
 
                 {/* Código QR del Boleto */}
                 {qrDataUrl && (
-                  <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '12px' }}>
+                  <div style={{ textAlign: 'center', background: 'color-mix(in srgb, var(--color-primario) 8%, transparent)', border: '1px solid var(--color-borde)', padding: '1rem', borderRadius: '12px' }}>
                     <img src={qrDataUrl} alt="QR del ticket" style={{ width: 170, height: 170, borderRadius: 8 }} />
-                    <p style={{ fontSize: '0.75rem', color: 'var(--color-texto-suave)', marginTop: '0.5rem', margin: 0 }}>
+                    <p style={{ fontSize: '0.75rem', color: 'var(--color-texto-suave)', marginTop: '0.5rem', marginBottom: 0 }}>
                       Presenta este QR al ingresar a la sala
                     </p>
                   </div>
@@ -396,8 +508,8 @@ export default function CheckoutPage() {
             </div>
 
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '2.5rem', flexWrap: 'wrap' }}>
-              <button onClick={() => window.print()} className="btn btn-secundario">
-                Imprimir Boleto
+              <button onClick={imprimirBoleto} className="btn btn-secundario">
+                🖨️ Imprimir Boleto
               </button>
               <a href="/cuenta" className="btn btn-primario">
                 Ver en Mi Cuenta

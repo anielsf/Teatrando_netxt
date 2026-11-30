@@ -127,6 +127,18 @@ export function UserTicketsList() {
   }, [cargarTickets]);
 
   const imprimirBoleto = async (t: Ticket) => {
+    // Logo: fetch desde /logo.png → base64 (auto-actualizable: cambia el archivo y el PDF se actualiza)
+    let logoBase64 = '';
+    try {
+      const resp = await fetch('/logo.png');
+      const blob = await resp.blob();
+      logoBase64 = await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.readAsDataURL(blob);
+      });
+    } catch { logoBase64 = ''; }
+
     // Generar QR para la impresión
     let qrDataUrl = qrModalUrl;
     if (!qrDataUrl) {
@@ -171,7 +183,8 @@ export function UserTicketsList() {
       background: linear-gradient(135deg, #1a0a2e 0%, #2d1668 100%);
       color: #fff; padding: 1.4rem 1.5rem 1rem; text-align: center;
     }
-    .logo { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.08em; color: #e11d48; margin-bottom: 0.4rem; }
+    .logo { display: flex; align-items: center; justify-content: center; gap: 0.45rem; font-size: 1.1rem; font-weight: 800; letter-spacing: 0.08em; color: #e11d48; margin-bottom: 0.4rem; }
+    .logo img { width: 34px; height: 34px; border-radius: 6px; flex-shrink: 0; }
     .obra-title { font-size: 1.5rem; font-weight: 700; color: #fbbf24; margin: 0.3rem 0; }
     .funcion-label { font-size: 0.82rem; color: #c4b5fd; }
     .estado-badge {
@@ -206,7 +219,7 @@ export function UserTicketsList() {
 <body>
   <div class="ticket">
     <div class="header">
-      <div class="logo">🎭 TEATRANDO</div>
+      <div class="logo">${logoBase64 ? `<img src="${logoBase64}" alt="Logo" />` : '🎭'} TEATRANDO</div>
       <div class="obra-title">${t.obra}</div>
       <div class="funcion-label">${t.funcion || 'Función Principal'} · ${t.sala || 'Sala Principal'}</div>
       <div class="estado-badge">${estadoTexto}</div>
