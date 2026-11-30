@@ -137,33 +137,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setTema(temaOficial);
     applyThemeToCSSVars(temaOficial);
 
-    // Cargar el tema activo desde la API
-    // ⚠️  REGLA: si la DB devuelve un tema con color_fondo CLARO (lavender, blanco, etc.)
-    //    y no hay una sesión de Admin activa, NO lo aplicamos — el tema oscuro oficial
-    //    es el predeterminado permanente de la plataforma.
+    // Cargar el tema activo desde la API y aplicarlo siempre
+    // (el admin puede cambiar temas desde el panel; la DB debe tener el correcto)
     fetch('/api/temas')
       .then((res) => res.json())
       .then((temaActivo) => {
-        if (!temaActivo?.color_primario) return;
-
-        // Calcular luminancia del fondo recibido
-        const h = (temaActivo.color_fondo || '#000000').replace('#', '').slice(0, 6);
-        const r = parseInt(h.slice(0, 2), 16) / 255;
-        const g = parseInt(h.slice(2, 4), 16) / 255;
-        const b = parseInt(h.slice(4, 6), 16) / 255;
-        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-        const esClaro = lum > 0.5;
-
-        // Solo aplicar si es oscuro, o si el usuario es admin
-        // (los admins pueden previsualizar temas claros en /admin)
-        const esAdmin = typeof document !== 'undefined' &&
-          document.cookie.includes('teatrando_role=admin');
-
-        if (!esClaro || esAdmin) {
+        if (temaActivo?.color_primario) {
           setTema(temaActivo);
           applyThemeToCSSVars(temaActivo);
         }
-        // Si es claro y no es admin → mantener el tema oficial oscuro ya aplicado
       })
       .catch(() => {
         // Mantener el tema oficial por defecto si la API falla

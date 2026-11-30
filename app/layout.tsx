@@ -21,7 +21,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es">
+    <html
+      lang="es"
+      data-tema="oscuro"
+      style={{
+        backgroundColor: '#1E1035',
+        colorScheme: 'dark',
+      }}
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -30,7 +37,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body>
+      <body style={{ backgroundColor: '#1E1035', color: '#FFFBEB' }}>
         <ThemeProvider>
           {children}
         </ThemeProvider>
