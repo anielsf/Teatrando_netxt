@@ -35,9 +35,9 @@ export function UserTicketsList() {
   const [qrModalUrl, setQrModalUrl] = useState<string>('');
   const [qrsMap, setQrsMap] = useState<Record<string, string>>({});
 
-  const cargarTickets = useCallback(async () => {
+  const cargarTickets = useCallback(async (silencioso = false) => {
     try {
-      const res = await fetch('/api/tickets');
+      const res = await fetch('/api/tickets', { cache: 'no-store' });
       if (!res.ok) throw new Error('No se pudieron obtener los tickets.');
       const data = await res.json();
       const lista: Ticket[] = Array.isArray(data) ? data : [];
@@ -46,37 +46,52 @@ export function UserTicketsList() {
         prev ? lista.find((item) => item.ticket_id === prev.ticket_id) || prev : null
       );
 
-      // Generar QRs para cada boleto
-      const qrs: Record<string, string> = {};
-      for (const t of lista) {
-        try {
-          const url = await QRCode.toDataURL(
-            JSON.stringify({
-              ticket: t.ticket_id,
-              obra: t.obra,
-              asiento: t.asiento,
-              fecha: t.fecha_funcion,
-              ref: t.ref_pago,
-            }),
-            { width: 140, margin: 1, color: { dark: '#0d0507', light: '#f5e6c8' } }
-          );
-          qrs[t.ticket_id] = url;
-        } catch (e) {
-          console.error('Error generando QR para ticket', t.ticket_id, e);
-        }
-      }
-      setQrsMap(qrs);
+      // Generar QRs solo para los boletos que aún no lo tienen
+      setQrsMap((prevQrs) => {
+        const faltantes = lista.filter((t) => !prevQrs[t.ticket_id]);
+        if (faltantes.length === 0) return prevQrs;
+
+        Promise.all(
+          faltantes.map(async (t) => {
+            try {
+              const url = await QRCode.toDataURL(
+                JSON.stringify({
+                  ticket: t.ticket_id,
+                  obra: t.obra,
+                  asiento: t.asiento,
+                  fecha: t.fecha_funcion,
+                  ref: t.ref_pago,
+                }),
+                { width: 140, margin: 1, color: { dark: '#0d0507', light: '#f5e6c8' } }
+              );
+              return [t.ticket_id, url] as const;
+            } catch {
+              return null;
+            }
+          })
+        ).then((nuevos) => {
+          const mapa: Record<string, string> = {};
+          for (const par of nuevos) {
+            if (par) mapa[par[0]] = par[1];
+          }
+          if (Object.keys(mapa).length > 0) {
+            setQrsMap((curr) => ({ ...curr, ...mapa }));
+          }
+        });
+
+        return prevQrs;
+      });
     } catch (err: any) {
-      setError(err.message);
+      if (!silencioso) setError(err.message);
     } finally {
-      setLoading(false);
+      if (!silencioso) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    cargarTickets();
+    cargarTickets(false);
 
-    // Supabase Realtime — escucha cambios en la tabla tickets del usuario
+    // 1) Supabase Realtime — escucha cambios instantáneos en la tabla tickets
     const supabase = createSupabaseBrowserClient();
     const channel = supabase
       .channel('user-tickets-realtime')
@@ -84,14 +99,30 @@ export function UserTicketsList() {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'tickets' },
         () => {
-          // Cualquier cambio (UPDATE cuando taquilla canjea) → recargar
-          cargarTickets();
+          cargarTickets(true);
         }
       )
       .subscribe();
 
+    // 2) Polling de respaldo cada 4 s (garantiza tiempo real incluso sin replicación WS)
+    const intervalId = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        cargarTickets(true);
+      }
+    }, 4000);
+
+    // 3) Refrescar al volver a la pestaña
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        cargarTickets(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       supabase.removeChannel(channel);
+      clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [cargarTickets]);
 
