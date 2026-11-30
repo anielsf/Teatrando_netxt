@@ -126,6 +126,137 @@ export function UserTicketsList() {
     };
   }, [cargarTickets]);
 
+  const imprimirBoleto = async (t: Ticket) => {
+    // Generar QR para la impresión
+    let qrDataUrl = qrModalUrl;
+    if (!qrDataUrl) {
+      try {
+        qrDataUrl = await QRCode.toDataURL(
+          JSON.stringify({ ticket: t.ticket_id, obra: t.obra, asiento: t.asiento, fecha: t.fecha_funcion, ref: t.ref_pago, cliente: t.nombre_cliente }),
+          { width: 240, margin: 1, color: { dark: '#1a0a2e', light: '#fdf4e7' } }
+        );
+      } catch { qrDataUrl = ''; }
+    }
+
+    const estadoTexto = (t.utilizado || t.estado === 'canjeado')
+      ? 'CANJEADO (EXPIRADO)'
+      : t.estado === 'pendiente'
+      ? 'PAGO EN REVISIÓN'
+      : t.estado === 'rechazado'
+      ? 'PAGO RECHAZADO'
+      : 'VÁLIDO PARA ACCESO';
+    const estadoColor = (t.utilizado || t.estado === 'canjeado')
+      ? '#d97706'
+      : t.estado === 'pendiente' ? '#f59e0b'
+      : t.estado === 'rechazado' ? '#dc2626'
+      : '#16a34a';
+
+    const fechaFmt = t.fecha_funcion ? String(t.fecha_funcion).split('T')[0] : '';
+    const horaFmt = t.hora_funcion ? t.hora_funcion.slice(0, 5) : '';
+    const precioVES = t.precio_ves ? `Bs. ${Number(t.precio_ves).toLocaleString('es-VE', { minimumFractionDigits: 2 })}` : '';
+
+    const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Boleto – ${t.obra} – ${t.ticket_id}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #fff; color: #1a0a2e; }
+    .ticket {
+      max-width: 480px; margin: 20px auto; border: 2.5px solid #7c3aed;
+      border-radius: 14px; overflow: hidden; box-shadow: 0 4px 24px rgba(124,58,237,0.12);
+    }
+    .header {
+      background: linear-gradient(135deg, #1a0a2e 0%, #2d1668 100%);
+      color: #fff; padding: 1.4rem 1.5rem 1rem; text-align: center;
+    }
+    .logo { font-size: 1.1rem; font-weight: 800; letter-spacing: 0.08em; color: #e11d48; margin-bottom: 0.4rem; }
+    .obra-title { font-size: 1.5rem; font-weight: 700; color: #fbbf24; margin: 0.3rem 0; }
+    .funcion-label { font-size: 0.82rem; color: #c4b5fd; }
+    .estado-badge {
+      display: inline-block; margin: 0.8rem auto 0;
+      padding: 0.3rem 1rem; border-radius: 999px; font-size: 0.78rem;
+      font-weight: 700; letter-spacing: 0.06em;
+      background: ${estadoColor}22; color: ${estadoColor};
+      border: 1.5px solid ${estadoColor};
+    }
+    .body { display: flex; gap: 1.5rem; padding: 1.4rem; align-items: flex-start; }
+    .qr-box { flex-shrink: 0; }
+    .qr-box img { width: 140px; height: 140px; display: block; border-radius: 6px; }
+    .info-grid { flex: 1; display: grid; gap: 0.55rem; font-size: 0.88rem; }
+    .info-row { display: flex; flex-direction: column; }
+    .label { font-size: 0.72rem; color: #6b21a8; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+    .value { font-weight: 700; color: #1a0a2e; font-size: 0.95rem; }
+    .value.asiento { color: #16a34a; font-size: 1.15rem; }
+    .value.ticket-id { font-family: monospace; font-size: 0.88rem; color: #7c3aed; }
+    .footer {
+      background: #f5f0ff; border-top: 1.5px dashed #c4b5fd;
+      padding: 0.75rem 1.5rem; font-size: 0.72rem; color: #6b21a8;
+      text-align: center;
+    }
+    .footer strong { color: #1a0a2e; }
+    .corte { border-top: 2px dashed #c4b5fd; margin: 0 1.5rem; }
+    @media print {
+      body { background: white; }
+      .ticket { box-shadow: none; border: 2px solid #7c3aed; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ticket">
+    <div class="header">
+      <div class="logo">🎭 TEATRANDO</div>
+      <div class="obra-title">${t.obra}</div>
+      <div class="funcion-label">${t.funcion || 'Función Principal'} · ${t.sala || 'Sala Principal'}</div>
+      <div class="estado-badge">${estadoTexto}</div>
+    </div>
+    <div class="body">
+      ${qrDataUrl ? `<div class="qr-box"><img src="${qrDataUrl}" alt="QR de acceso" /></div>` : ''}
+      <div class="info-grid">
+        <div class="info-row">
+          <span class="label">Titular</span>
+          <span class="value">${t.nombre_cliente}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Boleto Nº</span>
+          <span class="value ticket-id">${t.ticket_id}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Fecha y Hora</span>
+          <span class="value">${fechaFmt}${horaFmt ? ' · ' + horaFmt : ''}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Asiento Asignado</span>
+          <span class="value asiento">🪑 ${t.asiento}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Pago</span>
+          <span class="value">$${t.precio_usd} USD${precioVES ? ' · ' + precioVES : ''}</span>
+        </div>
+        <div class="info-row">
+          <span class="label">Referencia de Pago</span>
+          <span class="value ticket-id">${t.ref_pago}</span>
+        </div>
+      </div>
+    </div>
+    <div class="corte"></div>
+    <div class="footer">
+      Presentar este boleto físico o digital en la taquilla · <strong>teatrando-netxt.vercel.app</strong><br/>
+      Este boleto es personal e intransferible. Válido para una sola función.
+    </div>
+  </div>
+  <script>window.onload = () => { window.print(); }</script>
+</body>
+</html>`;
+
+    const ventana = window.open('', '_blank', 'width=600,height=700');
+    if (ventana) {
+      ventana.document.write(html);
+      ventana.document.close();
+    }
+  };
+
   const verDetalleTicket = async (t: Ticket) => {
     setTicketSeleccionado(t);
     try {
@@ -437,8 +568,8 @@ export function UserTicketsList() {
             </div>
 
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
-              <button onClick={() => window.print()} className="btn btn-primario">
-                Imprimir / Guardar PDF
+              <button onClick={() => imprimirBoleto(ticketSeleccionado)} className="btn btn-primario">
+                🖨️ Imprimir / Guardar PDF
               </button>
               <button onClick={() => setTicketSeleccionado(null)} className="btn btn-secundario">
                 Cerrar
