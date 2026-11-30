@@ -128,8 +128,19 @@ export default function CheckoutPage() {
   const precioVES = convertToVES(precioUSD);
 
   // Generador de asientos del teatro (Filas A a D, columnas 1 a 8)
-  const filas = ['A', 'B', 'C', 'D'];
-  const columnas = [1, 2, 3, 4, 5, 6, 7, 8];
+  // Generar mapa de butacas exacto según la capacidad definida en la cartelera
+  const totalButacas = obra?.butacas_disponibles && obra.butacas_disponibles > 0 ? obra.butacas_disponibles : 32;
+  const COLS_POR_FILA = 8;
+  const numFilas = Math.ceil(totalButacas / COLS_POR_FILA);
+  const filasAsientos = Array.from({ length: numFilas }, (_, filaIdx) => {
+    const letra = String.fromCharCode(65 + filaIdx); // A, B, C, ...
+    const restantes = totalButacas - filaIdx * COLS_POR_FILA;
+    const colsEnFila = Math.min(COLS_POR_FILA, restantes);
+    return {
+      fila: letra,
+      columnas: Array.from({ length: colsEnFila }, (__, colIdx) => colIdx + 1),
+    };
+  });
 
   const handlePagar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -469,8 +480,8 @@ export default function CheckoutPage() {
 
                   {/* Grilla de asientos */}
                   <div style={{ display: 'grid', gap: '0.5rem' }}>
-                    {filas.map((fila) => (
-                      <div key={fila} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem' }}>
+                    {filasAsientos.map(({ fila, columnas }) => (
+                      <div key={fila} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                         <span style={{ width: 20, fontSize: '0.8rem', color: 'var(--color-texto-muted)', fontWeight: 700 }}>
                           {fila}
                         </span>
