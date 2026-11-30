@@ -85,7 +85,12 @@ export default function CarteleraPage() {
           {!loading && !error && (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1.5rem' }}>
               {carteleras.map((obra) => (
-                <article key={obra.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <article
+                  key={obra.id}
+                  className="card"
+                  style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', cursor: 'pointer' }}
+                  onClick={() => handleComprar(obra)}
+                >
                   <div>
                     {obra.imagen ? (
                       <img
@@ -168,14 +173,20 @@ export default function CarteleraPage() {
                       <button
                         className="btn btn-secundario"
                         style={{ padding: '0.4rem 0.75rem', fontSize: '0.82rem' }}
-                        onClick={() => setObraDetalle(obra)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setObraDetalle(obra);
+                        }}
                       >
                         Detalle
                       </button>
                       <button
                         className="btn btn-primario"
                         style={{ padding: '0.4rem 0.75rem', fontSize: '0.82rem' }}
-                        onClick={() => handleComprar(obra)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleComprar(obra);
+                        }}
                       >
                         Comprar
                       </button>
