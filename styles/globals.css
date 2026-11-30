@@ -6,44 +6,62 @@
    ============================================================ */
 
 /* ─── Google Fonts ─────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&family=Sora:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Outfit:wght@700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap');
 
-/* ─── Tema Base (paleta adaptable dinámicamente) ───────────── */
+/* ─── Tema Base Teatrando (Púrpura Nocturno + Carmesí + Dorado) ─ */
 :root {
-  /* Colores principales */
-  --color-primario:      #c9a24b;
-  --color-secundario:    #8b1a2e;
-  --color-acento:        #d4af37;
-  --color-fondo:         #0d0507;
-  --color-superficie:    #1a0a0d;
-  --color-borde:         #3d2020;
-  --color-texto:         #f5e6c8;
-  --color-texto-suave:   #d8c9b3;
-  --color-texto-muted:   #a08060;
+  /* Tokens oficiales del Sistema Visual Teatrando */
+  --bg-primary:            #1E1035;
+  --bg-surface:            #2A174A;
+  --bg-elevated:           #37205E;
+  --bg-footer:             #150A26;
+  --border-subtle:         #4C2E7D;
+  --brand-crimson:         #E11D48;
+  --brand-crimson-hover:   #BE123C;
+  --brand-spotlight:       #FBBF24;
+  --brand-spotlight-tint:  rgba(251, 191, 36, 0.14);
+  --text-primary:          #FFFBEB;
+  --text-secondary:        #CBD5E1;
+  --text-muted:            #94A3B8;
+  --status-available:      #10B981;
+  --status-occupied:       #475569;
+  --status-warning:        #F59E0B;
 
-  /* Tokens complementarios (Microteatral Neón) */
-  --color-pink:          #ff6f7d;
-  --color-cyan:          #49e3b4;
-  --color-violet:        #c084ea;
-  --panel-alt:           #2a322e;
-  --panel-sunken:        #1a201d;
+  /* Mapeo de compatibilidad con componentes existentes */
+  --color-primario:      var(--brand-crimson);
+  --color-secundario:    var(--brand-crimson-hover);
+  --color-acento:        var(--brand-spotlight);
+  --color-fondo:         var(--bg-primary);
+  --color-superficie:    var(--bg-surface);
+  --color-borde:         var(--border-subtle);
+  --color-texto:         var(--text-primary);
+  --color-texto-suave:   var(--text-secondary);
+  --color-texto-muted:   var(--text-muted);
+
+  /* Tokens complementarios */
+  --color-pink:          #E11D48;
+  --color-cyan:          #0EA5E9;
+  --color-violet:        #4C2E7D;
+  --panel-alt:           var(--bg-elevated);
+  --panel-sunken:        var(--bg-footer);
 
   /* Forma */
-  --border-radius:       6px;
-  --border-radius-lg:    12px;
-  --border-radius-xl:    20px;
+  --border-radius:       10px;
+  --border-radius-lg:    16px;
+  --border-radius-xl:    24px;
 
   /* Tipografía */
-  --font-familia:        'Playfair Display', Georgia, serif;
+  --font-familia:        'Plus Jakarta Sans', 'Outfit', sans-serif;
   --font-familia-ui:     'Inter', system-ui, sans-serif;
+  --font-mono:           'JetBrains Mono', monospace;
   --font-size-base:      16px;
 
   /* Sombras */
-  --sombra-card:         0 4px 24px rgba(0, 0, 0, 0.5);
-  --sombra-glow:         0 0 20px rgba(201, 162, 75, 0.2);
+  --sombra-card:         0 8px 32px rgba(15, 7, 30, 0.55);
+  --sombra-glow:         0 0 24px rgba(251, 191, 36, 0.18);
 
   /* Transiciones */
-  --transicion:          0.3s ease;
+  --transicion:          0.25s ease;
 }
 
 /* ─── Reset global ───────────────────────────────────────────── */

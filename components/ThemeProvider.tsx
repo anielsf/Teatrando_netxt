@@ -28,7 +28,7 @@ function applyThemeToCSSVars(tema: SeasonalTheme) {
   }
 
   // Tipografía con selector de fallback inteligente (sans vs serif)
-  const isSans = ['Inter', 'Sora', 'system-ui', 'sans-serif'].some((f) =>
+  const isSans = ['Plus Jakarta Sans', 'Outfit', 'Inter', 'Sora', 'system-ui', 'sans-serif'].some((f) =>
     tema.font_familia?.toLowerCase().includes(f.toLowerCase())
   );
   root.style.setProperty(
