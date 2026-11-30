@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import QRCode from 'qrcode';
 import { Modal } from '@/components/Modal';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface Ticket {
   id: number;
@@ -34,46 +35,62 @@ export function UserTicketsList() {
   const [qrModalUrl, setQrModalUrl] = useState<string>('');
   const [qrsMap, setQrsMap] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    async function cargarTickets() {
-      try {
-        const res = await fetch('/api/tickets');
-        if (!res.ok) {
-          throw new Error('No se pudieron obtener los tickets.');
-        }
-        const data = await res.json();
-        const lista = Array.isArray(data) ? data : [];
-        setTickets(lista);
+  const cargarTickets = useCallback(async () => {
+    try {
+      const res = await fetch('/api/tickets');
+      if (!res.ok) throw new Error('No se pudieron obtener los tickets.');
+      const data = await res.json();
+      const lista: Ticket[] = Array.isArray(data) ? data : [];
+      setTickets(lista);
 
-        // Generar QRs para cada boleto
-        const qrs: Record<string, string> = {};
-        for (const t of lista) {
-          try {
-            const url = await QRCode.toDataURL(
-              JSON.stringify({
-                ticket: t.ticket_id,
-                obra: t.obra,
-                asiento: t.asiento,
-                fecha: t.fecha_funcion,
-                ref: t.ref_pago,
-              }),
-              { width: 140, margin: 1, color: { dark: '#0d0507', light: '#f5e6c8' } }
-            );
-            qrs[t.ticket_id] = url;
-          } catch (e) {
-            console.error('Error generando QR para ticket', t.ticket_id, e);
-          }
+      // Generar QRs para cada boleto
+      const qrs: Record<string, string> = {};
+      for (const t of lista) {
+        try {
+          const url = await QRCode.toDataURL(
+            JSON.stringify({
+              ticket: t.ticket_id,
+              obra: t.obra,
+              asiento: t.asiento,
+              fecha: t.fecha_funcion,
+              ref: t.ref_pago,
+            }),
+            { width: 140, margin: 1, color: { dark: '#0d0507', light: '#f5e6c8' } }
+          );
+          qrs[t.ticket_id] = url;
+        } catch (e) {
+          console.error('Error generando QR para ticket', t.ticket_id, e);
         }
-        setQrsMap(qrs);
-      } catch (err: any) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
       }
+      setQrsMap(qrs);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-
-    cargarTickets();
   }, []);
+
+  useEffect(() => {
+    cargarTickets();
+
+    // Supabase Realtime — escucha cambios en la tabla tickets del usuario
+    const supabase = createSupabaseBrowserClient();
+    const channel = supabase
+      .channel('user-tickets-realtime')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tickets' },
+        () => {
+          // Cualquier cambio (UPDATE cuando taquilla canjea) → recargar
+          cargarTickets();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [cargarTickets]);
 
   const verDetalleTicket = async (t: Ticket) => {
     setTicketSeleccionado(t);

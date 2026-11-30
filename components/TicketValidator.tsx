@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 
 interface TicketValidatorProps {
   userRole?: string;
@@ -8,17 +8,67 @@ interface TicketValidatorProps {
   onTicketValidado?: () => void;
 }
 
+// Estado en vivo de un ticket consultado en la DB
+interface TicketLive {
+  ticket_id: string;
+  obra?: string;
+  asiento?: string;
+  nombre_cliente?: string;
+  estado?: string;
+  utilizado?: boolean;
+  fecha_utilizacion?: string;
+  validado_por?: string;
+  precio_usd?: number;
+  fecha_funcion?: string;
+  hora_funcion?: string;
+}
+
 export function TicketValidator({ userRole, userName, onTicketValidado }: TicketValidatorProps) {
   const [codigoInput, setCodigoInput] = useState('');
   const [validando, setValidando] = useState(false);
   const [resultado, setResultado] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [historialValidaciones, setHistorialValidaciones] = useState<any[]>([]);
+  const [historialValidaciones, setHistorialValidaciones] = useState<TicketLive[]>([]);
+  const [ticketsVivos, setTicketsVivos] = useState<Record<string, TicketLive>>({});
   const [escaneando, setEscaneando] = useState(false);
   const [errorCamara, setErrorCamara] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scanTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── Polling en tiempo real de los tickets validados ──────────────
+  const actualizarTicketsVivos = useCallback(async (ids: string[]) => {
+    if (ids.length === 0) return;
+    try {
+      const res = await fetch(`/api/tickets/estado?ids=${ids.join(',')}`);
+      if (!res.ok) return;
+      const data: TicketLive[] = await res.json();
+      setTicketsVivos((prev) => {
+        const next = { ...prev };
+        data.forEach((t) => { next[t.ticket_id] = t; });
+        return next;
+      });
+    } catch {
+      // silencioso — no interrumpir la UI por fallos de polling
+    }
+  }, []);
+
+  // Iniciar polling cada 4 s cuando hay tickets en el historial
+  useEffect(() => {
+    const ids = historialValidaciones.map((t) => t.ticket_id).filter(Boolean);
+    if (ids.length === 0) return;
+
+    actualizarTicketsVivos(ids); // primera carga inmediata
+
+    pollingRef.current = setInterval(() => {
+      actualizarTicketsVivos(ids);
+    }, 4000);
+
+    return () => {
+      if (pollingRef.current) clearInterval(pollingRef.current);
+    };
+  }, [historialValidaciones, actualizarTicketsVivos]);
 
   const detenerCamara = () => {
     if (scanTimerRef.current) {
@@ -331,11 +381,19 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
 
       {/* Historial Reciente de la Sesión en Puerta */}
       <div className="card" style={{ padding: '1.5rem' }}>
-        <h3 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-primario)', margin: '0 0 0.5rem' }}>
-          Últimos Boletos Validados
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+          <h3 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-primario)', margin: 0 }}>
+            Últimos Boletos Validados
+          </h3>
+          {historialValidaciones.length > 0 && (
+            <span style={{ fontSize: '0.72rem', color: 'var(--color-texto-muted)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', display: 'inline-block', animation: 'spin 2s linear infinite' }} />
+              Actualizando en vivo
+            </span>
+          )}
+        </div>
         <p style={{ color: 'var(--color-texto-suave)', fontSize: '0.85rem', marginBottom: '1rem' }}>
-          Registro temporal de entradas canjeadas durante esta sesión operativa.
+          Registro en tiempo real de entradas canjeadas durante esta sesión.
         </p>
 
         {historialValidaciones.length === 0 ? (
@@ -344,33 +402,54 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: 350, overflowY: 'auto' }}>
-            {historialValidaciones.map((t, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid var(--color-borde)',
-                  borderRadius: 'var(--border-radius)',
-                  padding: '0.6rem 0.85rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-texto)' }}>{t.obra}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>
-                    Asiento <strong>{t.asiento}</strong> • {t.nombre_cliente}
+            {historialValidaciones.map((t, idx) => {
+              const vivo = ticketsVivos[t.ticket_id] || t;
+              const canjeado = vivo.utilizado || vivo.estado === 'canjeado';
+              return (
+                <div
+                  key={idx}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${canjeado ? 'rgba(34,197,94,0.35)' : 'var(--color-borde)'}`,
+                    borderRadius: 'var(--border-radius)',
+                    padding: '0.6rem 0.85rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    transition: 'border-color 0.3s ease',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--color-texto)' }}>{vivo.obra || t.obra}</div>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>
+                      Asiento <strong>{vivo.asiento || t.asiento}</strong> • {vivo.nombre_cliente || t.nombre_cliente}
+                    </div>
+                    {vivo.fecha_utilizacion && (
+                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.15rem' }}>
+                        Canjeado: {new Date(vivo.fecha_utilizacion).toLocaleTimeString('es-VE')}
+                        {vivo.validado_por && ` · por ${vivo.validado_por}`}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <span
+                      className="badge"
+                      style={{
+                        fontSize: '0.7rem',
+                        background: canjeado ? 'rgba(34,197,94,0.15)' : 'rgba(251,191,36,0.15)',
+                        color: canjeado ? '#4ade80' : '#fbbf24',
+                        border: `1px solid ${canjeado ? 'rgba(34,197,94,0.4)' : 'rgba(251,191,36,0.4)'}`,
+                      }}
+                    >
+                      {canjeado ? '✓ CANJEADO' : '⟳ PROCESANDO'}
+                    </span>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--color-primario)', marginTop: '0.2rem', fontFamily: 'monospace' }}>
+                      {t.ticket_id}
+                    </div>
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <span className="badge badge-admin" style={{ fontSize: '0.7rem' }}>CANJEADO</span>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--color-primario)', marginTop: '0.2rem', fontFamily: 'monospace' }}>
-                    {t.ticket_id}
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
