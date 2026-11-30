@@ -9,9 +9,15 @@ export const metadata: Metadata = {
   },
   description: 'Plataforma SaaS de boletería y gestión teatral. Explora carteleras, selecciona butacas y compra tickets en línea.',
   keywords: ['teatro', 'boletos', 'cartelera', 'Venezuela', 'teatro caracas'],
+  icons: {
+    icon: '/logo.png',
+    shortcut: '/logo.png',
+    apple: '/logo.png',
+  },
   openGraph: {
     siteName: 'Teatrando',
     type: 'website',
+    images: [{ url: '/logo.png', width: 512, height: 512, alt: 'Teatrando' }],
   },
 };
 

@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { SubscriptionModal } from '@/components/SubscriptionModal';
@@ -39,6 +40,14 @@ export function Navbar() {
         <div className={styles.contenedor}>
           {/* Logo */}
           <Link href="/" className={styles.logo}>
+            <Image
+              src="/logo.png"
+              alt="Teatrando"
+              width={32}
+              height={32}
+              style={{ borderRadius: '6px', flexShrink: 0 }}
+              priority
+            />
             <span>Teatrando</span>
           </Link>
 
