@@ -29,7 +29,7 @@ export default function CheckoutPage() {
   // Estados de checkout
   const [asientoSeleccionado, setAsientoSeleccionado] = useState<string>('A1');
   const [asientosOcupados, setAsientosOcupados] = useState<string[]>([]);
-  const [metodoPago, setMetodoPago] = useState<'pasarela' | 'pagomovil' | 'transferencia' | 'binance'>('pagomovil');
+  const [metodoPago, setMetodoPago] = useState<'pasarela' | 'pagomovil' | 'transferencia' | 'binance'>('pasarela');
   const [mostrarOtrosMetodos, setMostrarOtrosMetodos] = useState(false);
 
   // Configuración de modo de pasarela (cargado desde admin)
@@ -676,14 +676,14 @@ export default function CheckoutPage() {
                   Paga seguro en Bolívares mediante Pago Móvil interbancario o transferencia nacional.
                 </p>
 
-                {/* Métodos de Pago: Pago Móvil principal + desplegable para otros métodos */}
+                {/* Métodos de Pago: Pasarela API principal + desplegable para otros métodos */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1.5rem' }}>
                   <button
                     type="button"
                     onClick={() => {
-                      setMetodoPago('pagomovil');
+                      setMetodoPago('pasarela');
                     }}
-                    className={`btn ${metodoPago === 'pagomovil' ? 'btn-primario' : 'btn-secundario'}`}
+                    className={`btn ${metodoPago === 'pasarela' ? 'btn-primario' : 'btn-secundario'}`}
                     style={{
                       width: '100%',
                       fontSize: '0.95rem',
@@ -694,8 +694,8 @@ export default function CheckoutPage() {
                       fontWeight: 700,
                     }}
                   >
-                    <span>📱 Pago Móvil (Recomendado)</span>
-                    {metodoPago === 'pagomovil' && <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>✓ Seleccionado</span>}
+                    <span>⚡ Pasarela API / PagoLink (Recomendado)</span>
+                    {metodoPago === 'pasarela' && <span style={{ fontSize: '0.78rem', opacity: 0.9 }}>✓ Seleccionado</span>}
                   </button>
 
                   <button
@@ -714,9 +714,9 @@ export default function CheckoutPage() {
                   >
                     <span>
                       Otros métodos de pago
-                      {metodoPago !== 'pagomovil' && (
+                      {metodoPago !== 'pasarela' && (
                         <strong style={{ marginLeft: '0.4rem', color: 'var(--color-primario)' }}>
-                          ({metodoPago === 'pasarela' ? 'Pasarela API' : metodoPago === 'transferencia' ? 'Transferencia' : 'Binance / Cripto'})
+                          ({metodoPago === 'pagomovil' ? 'Pago Móvil' : metodoPago === 'transferencia' ? 'Transferencia' : 'Binance / Cripto'})
                         </strong>
                       )}
                     </span>
@@ -737,11 +737,11 @@ export default function CheckoutPage() {
                     >
                       <button
                         type="button"
-                        onClick={() => setMetodoPago('pasarela')}
-                        className={`btn ${metodoPago === 'pasarela' ? 'btn-primario' : 'btn-secundario'}`}
-                        style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem' }}
+                        onClick={() => setMetodoPago('pagomovil')}
+                        className={`btn ${metodoPago === 'pagomovil' ? 'btn-primario' : 'btn-secundario'}`}
+                        style={{ fontSize: '0.82rem', padding: '0.6rem 0.4rem' }}
                       >
-                        <span>⚡ Pasarela API</span>
+                        📱 Pago Móvil
                       </button>
                       <button
                         type="button"
