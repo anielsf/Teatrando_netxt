@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 interface TicketValidatorProps {
   userRole?: string;
@@ -14,6 +14,75 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
   const [resultado, setResultado] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [historialValidaciones, setHistorialValidaciones] = useState<any[]>([]);
+  const [escaneando, setEscaneando] = useState(false);
+  const [errorCamara, setErrorCamara] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const scanTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const detenerCamara = () => {
+    if (scanTimerRef.current) {
+      clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setEscaneando(false);
+  };
+
+  useEffect(() => {
+    return () => detenerCamara();
+  }, []);
+
+  const iniciarEscaneoQR = async () => {
+    setErrorCamara(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErrorCamara('Tu navegador no permite acceso a la cámara. Usa HTTPS o ingresa el código manualmente.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      streamRef.current = stream;
+      setEscaneando(true);
+
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 50);
+
+      const BarcodeDetectorCtor = (window as any).BarcodeDetector;
+      if (!BarcodeDetectorCtor) {
+        setErrorCamara('Escaneo automático por cámara no soportado en este navegador (usa Chrome/Edge o ingresa el código manualmente).');
+        return;
+      }
+
+      const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+      scanTimerRef.current = setInterval(async () => {
+        if (!videoRef.current || videoRef.current.readyState < 2) return;
+        try {
+          const barcodes = await detector.detect(videoRef.current);
+          if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+            const valorQR = barcodes[0].rawValue;
+            detenerCamara();
+            setCodigoInput(valorQR);
+            procesarValidacion(valorQR);
+          }
+        } catch {
+          // ignorar frame fallido
+        }
+      }, 350);
+    } catch (err: any) {
+      setErrorCamara('No se pudo acceder a la cámara: ' + (err?.message || 'permiso denegado'));
+      detenerCamara();
+    }
+  };
 
   const procesarValidacion = async (codigo: string) => {
     const limpio = codigo.trim();
@@ -102,15 +171,46 @@ export function TicketValidator({ userRole, userName, onTicketValidado }: Ticket
             />
           </div>
 
-          <button
-            type="submit"
-            className="btn btn-primario"
-            disabled={validando || !codigoInput.trim()}
-            style={{ justifyContent: 'center', padding: '0.75rem', fontSize: '0.95rem' }}
-          >
-            {validando ? 'Verificando en Base de Datos...' : 'Validar Entrada o Membresía'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              type="submit"
+              className="btn btn-primario"
+              disabled={validando || !codigoInput.trim()}
+              style={{ flex: 1, justifyContent: 'center', padding: '0.75rem', fontSize: '0.95rem' }}
+            >
+              {validando ? 'Verificando en Base de Datos...' : 'Validar Entrada o Membresía'}
+            </button>
+            <button
+              type="button"
+              className={`btn ${escaneando ? 'btn-peligro' : 'btn-secundario'}`}
+              onClick={escaneando ? detenerCamara : iniciarEscaneoQR}
+              style={{ justifyContent: 'center', padding: '0.75rem 1rem', fontSize: '0.9rem' }}
+            >
+              {escaneando ? 'Detener Cámara' : '📷 Escanear QR'}
+            </button>
+          </div>
         </form>
+
+        {/* Visor de Cámara QR */}
+        {escaneando && (
+          <div style={{ marginTop: '1rem', borderRadius: 'var(--border-radius)', overflow: 'hidden', border: '2px solid var(--color-primario)', position: 'relative', background: '#000' }}>
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              style={{ width: '100%', maxHeight: 280, objectFit: 'cover', display: 'block' }}
+            />
+            <div style={{ padding: '0.45rem 0.75rem', fontSize: '0.78rem', textAlign: 'center', color: 'var(--color-texto-suave)', background: 'rgba(0,0,0,0.65)' }}>
+              Apunta la cámara al código QR del boleto o carnet...
+            </div>
+          </div>
+        )}
+
+        {errorCamara && (
+          <div style={{ marginTop: '0.85rem', padding: '0.7rem 0.9rem', borderRadius: 'var(--border-radius)', background: 'rgba(234, 179, 8, 0.12)', border: '1px solid rgba(234, 179, 8, 0.4)', color: '#fef08a', fontSize: '0.82rem' }}>
+            ⚠️ {errorCamara}
+          </div>
+        )}
 
         {/* Mensaje de Error */}
         {error && (
