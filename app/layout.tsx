@@ -24,10 +24,6 @@ export default function RootLayout({
     <html
       lang="es"
       data-tema="oscuro"
-      style={{
-        backgroundColor: '#1E1035',
-        colorScheme: 'dark',
-      }}
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,7 +33,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body style={{ backgroundColor: '#1E1035', color: '#FFFBEB' }}>
+      <body>
         <ThemeProvider>
           {children}
         </ThemeProvider>
