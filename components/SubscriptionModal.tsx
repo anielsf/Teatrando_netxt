@@ -194,12 +194,14 @@ export function SubscriptionModal({ isOpen, onClose }: SubscriptionModalProps) {
                     key={plan.id}
                     className="card"
                     style={{
-                      border: esVIP ? '2px solid #d4af37' : '1px solid var(--color-borde)',
+                      border: esVIP ? '2px solid var(--brand-spotlight, #d4af37)' : '1px solid var(--color-borde)',
                       position: 'relative',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
-                      background: esVIP ? 'linear-gradient(180deg, rgba(201,162,75,0.1) 0%, rgba(13,5,7,0.9) 100%)' : undefined,
+                      background: esVIP
+                        ? 'linear-gradient(180deg, color-mix(in srgb, var(--brand-spotlight, #d4af37) 10%, transparent) 0%, var(--color-superficie) 100%)'
+                        : 'var(--color-superficie)',
                     }}
                   >
                     <div>

@@ -165,10 +165,9 @@ export function UserTicketsList() {
             className="card"
             style={{
               padding: '1.5rem',
-              border: '1px solid rgba(201, 162, 75, 0.3)',
+              border: '1px solid color-mix(in srgb, var(--brand-spotlight, #d4af37) 30%, var(--color-borde))',
               position: 'relative',
               overflow: 'hidden',
-              background: 'linear-gradient(135deg, rgba(31, 11, 18, 0.6) 0%, rgba(13, 5, 7, 0.9) 100%)',
             }}
           >
             {/* Header del Ticket */}
@@ -286,7 +285,7 @@ export function UserTicketsList() {
           <div style={{ textAlign: 'center' }}>
             <div
               style={{
-                background: 'linear-gradient(135deg, #1f0b12 0%, #0d0507 100%)',
+                background: 'var(--color-superficie)',
                 border: '2px solid var(--color-primario)',
                 borderRadius: '12px',
                 padding: '1.5rem',
