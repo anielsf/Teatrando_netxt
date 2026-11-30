@@ -42,6 +42,9 @@ export function UserTicketsList() {
       const data = await res.json();
       const lista: Ticket[] = Array.isArray(data) ? data : [];
       setTickets(lista);
+      setTicketSeleccionado((prev) =>
+        prev ? lista.find((item) => item.ticket_id === prev.ticket_id) || prev : null
+      );
 
       // Generar QRs para cada boleto
       const qrs: Record<string, string> = {};
@@ -295,9 +298,30 @@ export function UserTicketsList() {
               <h2 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-primario)', margin: '0 0 0.5rem' }}>
                 {ticketSeleccionado.obra}
               </h2>
-              <p style={{ color: 'var(--color-texto-suave)', fontSize: '0.9rem', margin: '0 0 1rem' }}>
+              <p style={{ color: 'var(--color-texto-suave)', fontSize: '0.9rem', margin: '0 0 0.85rem' }}>
                 {ticketSeleccionado.funcion} · {ticketSeleccionado.sala}
               </p>
+
+              {/* Badge de estado oficial del boleto */}
+              <div style={{ marginBottom: '1rem' }}>
+                {ticketSeleccionado.utilizado || ticketSeleccionado.estado === 'canjeado' ? (
+                  <span className="badge badge-admin" style={{ fontSize: '0.75rem', background: 'rgba(234, 179, 8, 0.2)', color: '#facc15', border: '1px solid rgba(234, 179, 8, 0.5)' }}>
+                    CANJEADO (EXPIRADO)
+                  </span>
+                ) : ticketSeleccionado.estado === 'pendiente' ? (
+                  <span className="badge" style={{ fontSize: '0.75rem', background: 'rgba(245, 158, 11, 0.18)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.5)' }}>
+                    ⏳ PAGO EN REVISIÓN
+                  </span>
+                ) : ticketSeleccionado.estado === 'rechazado' ? (
+                  <span className="badge" style={{ fontSize: '0.75rem', background: 'rgba(239, 68, 68, 0.18)', color: '#f87171', border: '1px solid rgba(239, 68, 68, 0.5)' }}>
+                    ✕ PAGO RECHAZADO
+                  </span>
+                ) : (
+                  <span className="badge" style={{ fontSize: '0.75rem', background: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.45)' }}>
+                    ✓ VÁLIDO PARA ACCESO (NO CANJEADO)
+                  </span>
+                )}
+              </div>
 
               {ticketSeleccionado.estado === 'pendiente' && (
                 <div style={{
@@ -352,7 +376,27 @@ export function UserTicketsList() {
                 )}
               </div>
 
-              <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.9rem', textAlign: 'left', background: 'rgba(255,255,255,0.03)', padding: '0.85rem', borderRadius: 8 }}>
+              <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.9rem', textAlign: 'left', background: 'var(--panel-alt, rgba(255,255,255,0.03))', padding: '0.85rem', borderRadius: 8 }}>
+                <div>
+                  <span className="texto-suave">Estado: </span>
+                  <strong style={{
+                    color: (ticketSeleccionado.utilizado || ticketSeleccionado.estado === 'canjeado')
+                      ? '#eab308'
+                      : ticketSeleccionado.estado === 'pendiente'
+                      ? '#f59e0b'
+                      : ticketSeleccionado.estado === 'rechazado'
+                      ? '#ef4444'
+                      : '#22c55e',
+                  }}>
+                    {(ticketSeleccionado.utilizado || ticketSeleccionado.estado === 'canjeado')
+                      ? 'CANJEADO (EXPIRADO)'
+                      : ticketSeleccionado.estado === 'pendiente'
+                      ? 'PAGO EN REVISIÓN'
+                      : ticketSeleccionado.estado === 'rechazado'
+                      ? 'PAGO RECHAZADO'
+                      : 'VÁLIDO (NO CANJEADO)'}
+                  </strong>
+                </div>
                 <div><span className="texto-suave">Titular: </span><strong>{ticketSeleccionado.nombre_cliente}</strong></div>
                 <div><span className="texto-suave">Boleto Nº: </span><strong style={{ fontFamily: 'monospace', color: 'var(--color-acento)' }}>{ticketSeleccionado.ticket_id}</strong></div>
                 <div><span className="texto-suave">Fecha y Hora: </span><strong>{ticketSeleccionado.fecha_funcion ? String(ticketSeleccionado.fecha_funcion).split('T')[0] : ''} {ticketSeleccionado.hora_funcion ? `· ⏰ ${ticketSeleccionado.hora_funcion.slice(0, 5)}` : ''}</strong></div>
