@@ -44,6 +44,8 @@ const PROTECTED_ROUTES: Record<string, string[]> = {
 };
 
 
+let cachedRatelimit: any = null;
+
 // ============================================================
 // MIDDLEWARE
 // ============================================================
@@ -78,30 +80,32 @@ export async function middleware(
   ) {
 
     try {
+      if (!cachedRatelimit) {
+        const { Ratelimit } =
+          await import('@upstash/ratelimit');
 
-      const { Ratelimit } =
-        await import('@upstash/ratelimit');
+        const { Redis } =
+          await import('@upstash/redis');
 
-      const { Redis } =
-        await import('@upstash/redis');
+        cachedRatelimit =
+          new Ratelimit({
 
+            redis: new Redis({
+              url: upstashUrl,
+              token: upstashToken,
+            }),
 
-      const ratelimit =
-        new Ratelimit({
+            limiter:
+              Ratelimit.slidingWindow(
+                30,
+                '1 m'
+              ),
 
-          redis: new Redis({
-            url: upstashUrl,
-            token: upstashToken,
-          }),
+            analytics: false,
+          });
+      }
 
-          limiter:
-            Ratelimit.slidingWindow(
-              30,
-              '1 m'
-            ),
-
-          analytics: false,
-        });
+      const ratelimit = cachedRatelimit;
 
 
       const ip =

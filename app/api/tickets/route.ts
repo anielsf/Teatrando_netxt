@@ -72,12 +72,20 @@ async function POST(req: Request) {
     );
   }
 
-  const cartelera = await query<{ precio_usd: string | number | null }>(
-    `SELECT precio_usd FROM public.carteleras WHERE id = $1`,
+  const cartelera = await query<{ precio_usd: string | number | null; fecha: string | null }>(
+    `SELECT precio_usd, fecha FROM public.carteleras WHERE id = $1`,
     [id_obra]
   );
   if (cartelera.length === 0) {
     return Response.json({ error: 'La función seleccionada no existe.' }, { status: 404 });
+  }
+
+  const fechaFuncionFinal = fecha_funcion || cartelera[0].fecha;
+  if (!fechaFuncionFinal) {
+    return Response.json(
+      { error: 'La fecha de la función es requerida.' },
+      { status: 400 }
+    );
   }
 
   const precio_usd = Number(cartelera[0].precio_usd);
@@ -97,8 +105,8 @@ async function POST(req: Request) {
 
   // Verificar que el asiento no esté ya ocupado
   const existing = await query(
-    `SELECT ticket_id FROM tickets WHERE asiento=$1 AND id_obra=$2 AND fecha_funcion=$3`,
-    [asiento, id_obra, fecha_funcion]
+    `SELECT ticket_id FROM tickets WHERE asiento=$1 AND id_obra=$2 AND fecha_funcion=$3 AND estado IS DISTINCT FROM 'rechazado'`,
+    [asiento, id_obra, fechaFuncionFinal]
   );
   if (existing.length > 0) {
     return Response.json(
