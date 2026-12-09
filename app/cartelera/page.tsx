@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { Modal } from '@/components/Modal';
 import { CarteleraGridSkeleton } from '@/components/Skeletons';
+import { CarteleraCarousel } from '@/components/CarteleraCarousel';
 import { CriticReviewSection } from '@/components/CriticReviewSection';
 import { useCartelera } from '@/hooks/useCartelera';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -78,9 +79,9 @@ export default function CarteleraPage() {
           {loading && <CarteleraGridSkeleton count={6} />}
           {error && <p style={{ color: '#ff8099' }}>⚠️ {error}</p>}
 
-          {/* Grid de carteleras */}
+          {/* Carrusel de carteleras */}
           {!loading && !error && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1.5rem' }}>
+            <CarteleraCarousel>
               {carteleras.map((obra) => (
                 <article
                   key={obra.id}
@@ -191,13 +192,13 @@ export default function CarteleraPage() {
                   </div>
                 </article>
               ))}
+            </CarteleraCarousel>
+          )}
 
-              {carteleras.length === 0 && (
-                <p style={{ color: 'var(--color-texto-muted)', gridColumn: '1/-1', textAlign: 'center', padding: '2rem' }}>
-                  No se encontraron obras para los filtros seleccionados.
-                </p>
-              )}
-            </div>
+          {!loading && !error && carteleras.length === 0 && (
+            <p style={{ color: 'var(--color-texto-muted)', textAlign: 'center', padding: '2rem' }}>
+              No se encontraron obras para los filtros seleccionados.
+            </p>
           )}
         </div>
       </main>

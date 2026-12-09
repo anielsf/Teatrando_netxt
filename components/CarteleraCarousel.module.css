@@ -1,0 +1,79 @@
+.wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.track {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 0.25rem 0 0.75rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  scroll-snap-align: start;
+  display: flex;
+}
+
+.slide > * {
+  width: 100%;
+}
+
+/* Tablet (>= 640px): 2 carteleras por vista */
+@media (min-width: 640px) {
+  .slide {
+    flex: 0 0 calc((100% - 1.25rem) / 2);
+  }
+}
+
+/* Desktop (>= 1024px): 3 carteleras por vista */
+@media (min-width: 1024px) {
+  .slide {
+    flex: 0 0 calc((100% - 2.5rem) / 3);
+  }
+}
+
+/* Pantallas grandes (>= 1280px): 4 carteleras por vista */
+@media (min-width: 1280px) {
+  .slide {
+    flex: 0 0 calc((100% - 3.75rem) / 4);
+  }
+}
+
+.controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.navBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.navBtn:hover {
+  border-color: var(--color-primario);
+  color: var(--color-primario);
+}

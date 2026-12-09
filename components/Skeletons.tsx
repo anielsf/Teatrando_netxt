@@ -1,5 +1,7 @@
 'use client';
 
+import { CarteleraCarousel } from '@/components/CarteleraCarousel';
+
 export function CarteleraCardSkeleton() {
   return (
     <div
@@ -32,12 +34,12 @@ export function CarteleraCardSkeleton() {
   );
 }
 
-export function CarteleraGridSkeleton({ count = 6 }: { count?: number }) {
+export function CarteleraGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '1.5rem' }}>
+    <CarteleraCarousel showControls={false}>
       {Array.from({ length: count }).map((_, i) => (
         <CarteleraCardSkeleton key={i} />
       ))}
-    </div>
+    </CarteleraCarousel>
   );
 }

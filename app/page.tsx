@@ -2,6 +2,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import Link from 'next/link';
 import { Navbar } from '@/components/Navbar';
 import { HomeObraCard } from '@/components/HomeObraCard';
+import { CarteleraCarousel } from '@/components/CarteleraCarousel';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,11 +103,11 @@ export default async function HomePage() {
               <h2 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-primario)', marginBottom: '2rem' }}>
                 En Cartelera
               </h2>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1.5rem' }}>
+              <CarteleraCarousel>
                 {obras.map((obra) => (
                   <HomeObraCard key={obra.id} obra={obra} />
                 ))}
-              </div>
+              </CarteleraCarousel>
               <div style={{ textAlign: 'center', marginTop: '2rem' }}>
                 <Link href="/cartelera" className="btn btn-secundario">Ver toda la cartelera →</Link>
               </div>
