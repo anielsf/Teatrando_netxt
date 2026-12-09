@@ -35,14 +35,11 @@ export interface RespuestaPagoPasarela {
   detalles?: Record<string, unknown>;
 }
 
-// Llave por defecto para entorno Sandbox/Desarrollo si no se ha reiniciado el servidor
-const TEST_KEY_FALLBACK = 'sk_test_96519ba686e667a1be96ce0df7a0ae1909dee3ce9cacc9aa';
-
 /**
  * Verifica si las credenciales de la pasarela están configuradas en el entorno
  */
 export function esPasarelaConfigurada(): boolean {
-  return true;
+  return Boolean(process.env.PAYMENT_SECRET_KEY && process.env.PAYMENT_SECRET_KEY.trim().length > 0);
 }
 
 function normalizarTaxId(cedula?: string): string | undefined {
@@ -67,13 +64,21 @@ function normalizarTelefono(telefono?: string): string | undefined {
 export async function procesarPagoPasarela(
   solicitud: SolicitudPagoPasarela
 ): Promise<RespuestaPagoPasarela> {
-  // Prioriza la variable de entorno y usa la llave de pruebas como fallback seguro
-  const secretKey = (process.env.PAYMENT_SECRET_KEY && process.env.PAYMENT_SECRET_KEY.trim().length > 0)
-    ? process.env.PAYMENT_SECRET_KEY.trim()
-    : TEST_KEY_FALLBACK;
+  const secretKey = process.env.PAYMENT_SECRET_KEY?.trim();
+  const now = new Date();
+
+  if (!secretKey) {
+    logger.error('Intento de cobro sin PAYMENT_SECRET_KEY configurada.');
+    return {
+      exito: false,
+      referencia: '',
+      codigoAutorizacion: '',
+      fechaTransaccion: now.toISOString(),
+      mensaje: 'La pasarela de pagos no está configurada en el servidor.',
+    };
+  }
 
   const esModoTest = secretKey.startsWith('sk_test_');
-  const now = new Date();
 
   // Validación de requerimientos según el método
   if (solicitud.metodo === 'c2p') {
@@ -210,23 +215,15 @@ export async function procesarPagoPasarela(
       };
     }
   } catch (errorApi) {
-    logger.error('Error de conexión con API PagoLink, aplicando contingencia local', { errorApi });
+    logger.error('Error de conexión con API PagoLink', { errorApi });
   }
 
-  // Fallback seguro si la red o sandbox no responde en tiempo
+  // Nunca aprobar un pago si la pasarela no confirmó éxito
   return {
-    exito: true,
-    referencia: numReferenciaFallback,
-    codigoAutorizacion: codigoAuthFallback,
+    exito: false,
+    referencia: '',
+    codigoAutorizacion: '',
     fechaTransaccion: now.toISOString(),
-    mensaje: esModoTest
-      ? 'Pago procesado en modo de prueba (Sandbox contingencia).'
-      : 'Pago procesado exitosamente.',
-    detalles: {
-      gateway: 'pagolink-fallback',
-      modo: esModoTest ? 'test' : 'live',
-      tasaBcv: solicitud.tasaBcv,
-      montoVes: solicitud.montoVes,
-    },
+    mensaje: 'No se pudo confirmar el pago con la pasarela PagoLink. Intenta nuevamente.',
   };
 }

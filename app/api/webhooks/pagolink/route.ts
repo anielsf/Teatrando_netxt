@@ -10,14 +10,43 @@
  *    - Inserta el boleto en public.tickets con estado 'valido'.
  *    - El ticket queda visible de por vida en /cuenta con su código QR.
  */
+import crypto from 'crypto';
 import { query } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { obtenerTasaBCV } from '@/lib/tasaBcv';
 
+function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
+  const webhookSecret = process.env.PAGOLINK_WEBHOOK_SECRET?.trim();
+  if (!webhookSecret) return true; // Si no está configurado aún, se valida contra sesión existente en BD
+
+  const signature =
+    req.headers.get('x-pagolink-signature') ||
+    req.headers.get('x-webhook-signature') ||
+    req.headers.get('pagolink-signature') ||
+    '';
+  if (!signature) return false;
+
+  const expectedHex = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(rawBody, 'utf8')
+    .digest('hex');
+
+  const cleanSig = signature.replace(/^sha256=/i, '').trim();
+  if (cleanSig.length !== expectedHex.length) return false;
+
+  return crypto.timingSafeEqual(Buffer.from(cleanSig, 'utf8'), Buffer.from(expectedHex, 'utf8'));
+}
+
 export async function POST(req: Request) {
   try {
     const rawBody = await req.text();
+
+    if (!verificarFirmaWebhook(rawBody, req)) {
+      logger.warn('Webhook de PagoLink rechazado: firma inválida o ausente.');
+      return Response.json({ error: 'Firma de webhook inválida.' }, { status: 401 });
+    }
+
     let event: Record<string, any>;
 
     try {
@@ -53,6 +82,11 @@ export async function POST(req: Request) {
       .select('*')
       .eq('session_id', sessionId)
       .maybeSingle();
+
+    if (!process.env.PAGOLINK_WEBHOOK_SECRET?.trim() && !pagoExistente) {
+      logger.warn('Webhook de PagoLink rechazado: sesión inexistente y sin PAGOLINK_WEBHOOK_SECRET.', { sessionId });
+      return Response.json({ error: 'Sesión de pago no reconocida.' }, { status: 403 });
+    }
 
     const metadata = data.metadata || pagoExistente?.metadata || {};
     const idObra = metadata.id_obra || pagoExistente?.id_obra;
