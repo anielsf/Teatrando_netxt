@@ -187,34 +187,37 @@ export async function POST(req: Request) {
           : Math.round(montoUsdBase * tasaBcvFinal * 100) / 100;
 
       // A. Guardar o actualizar registro en pagos_pagolink (Upsert garantizado)
-      try {
-        await supabase
-          .from('pagos_pagolink')
-          .upsert(
-            {
-              session_id: sessionId,
-              numero_cobro: String(data.number || pagoExistente?.numero_cobro || ''),
-              ticket_id: ticketId,
-              id_obra: idObra || null,
-              usuario_id: usuarioId || null,
-              asiento: asiento || 'A1',
-              fecha_funcion: fechaFuncion || now.toISOString().split('T')[0],
-              monto_usd: montoUsdBase,
-              tasa_bcv: tasaBcvFinal,
-              monto_ves: montoVesFinal,
-              estado: 'pagado',
-              metodo_usado: metodoUsado,
-              referencia_bancaria: String(referenciaBancaria),
-              customer_nombre: data.payer?.name || pagoExistente?.customer_nombre || 'Espectador',
-              customer_email: data.payer?.email || pagoExistente?.customer_email || null,
-              ambiente: data.environment || pagoExistente?.ambiente || 'test',
-              actualizado_en: now.toISOString(),
-              metadata: { ...pagoExistente?.metadata, webhook_data: data },
-            },
-            { onConflict: 'session_id' }
-          );
-      } catch (errUpsert) {
-        logger.warn('Error en upsert de pagos_pagolink en webhook', { errUpsert });
+      const { error: errUpsert } = await supabase
+        .from('pagos_pagolink')
+        .upsert(
+          {
+            session_id: sessionId,
+            numero_cobro: String(data.number || pagoExistente?.numero_cobro || ''),
+            ticket_id: ticketId,
+            id_obra: idObra || null,
+            usuario_id: usuarioId || null,
+            asiento: asiento || 'A1',
+            fecha_funcion: fechaFuncion || now.toISOString().split('T')[0],
+            monto_usd: montoUsdBase,
+            tasa_bcv: tasaBcvFinal,
+            monto_ves: montoVesFinal,
+            estado: 'pagado',
+            metodo_usado: metodoUsado,
+            referencia_bancaria: String(referenciaBancaria),
+            customer_nombre: data.payer?.name || pagoExistente?.customer_nombre || 'Espectador',
+            customer_email: data.payer?.email || pagoExistente?.customer_email || null,
+            ambiente: data.environment || pagoExistente?.ambiente || 'test',
+            actualizado_en: now.toISOString(),
+            metadata: { ...pagoExistente?.metadata, webhook_data: data },
+          },
+          { onConflict: 'session_id' }
+        );
+      if (errUpsert) {
+        logger.error('Error en upsert de pagos_pagolink en webhook', {
+          message: errUpsert.message,
+          code: errUpsert.code,
+          details: errUpsert.details,
+        });
       }
 
       // B. Verificar si el ticket ya existe para evitar duplicados
