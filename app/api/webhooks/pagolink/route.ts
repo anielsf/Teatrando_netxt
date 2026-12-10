@@ -24,15 +24,32 @@ function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
     req.headers.get('x-pagolink-signature') ||
     req.headers.get('x-webhook-signature') ||
     req.headers.get('pagolink-signature') ||
+    req.headers.get('x-signature') ||
     '';
   if (!signature) return false;
 
+  // Soportar formato "t=...,v1=..." o "sha256=..." o hex directo
+  let cleanSig = signature.trim();
+  let timestampPrefix = '';
+  if (cleanSig.includes('v1=')) {
+    const parts = Object.fromEntries(
+      cleanSig.split(',').map((p) => {
+        const [k, ...rest] = p.trim().split('=');
+        return [k, rest.join('=')];
+      })
+    );
+    cleanSig = parts.v1 || '';
+    if (parts.t) timestampPrefix = `${parts.t}.`;
+  } else {
+    cleanSig = cleanSig.replace(/^sha256=/i, '').trim();
+  }
+
+  const payload = timestampPrefix ? `${timestampPrefix}${rawBody}` : rawBody;
   const expectedHex = crypto
     .createHmac('sha256', webhookSecret)
-    .update(rawBody, 'utf8')
+    .update(payload, 'utf8')
     .digest('hex');
 
-  const cleanSig = signature.replace(/^sha256=/i, '').trim();
   if (cleanSig.length !== expectedHex.length) return false;
 
   return crypto.timingSafeEqual(Buffer.from(cleanSig, 'utf8'), Buffer.from(expectedHex, 'utf8'));
@@ -69,7 +86,7 @@ export async function POST(req: Request) {
       return Response.json({ received: true, test: true });
     }
 
-    const sessionId = data.sessionId || data.id;
+    const sessionId = data.sessionId || data.session_id || data.id;
     if (!sessionId) {
       return Response.json({ received: true, warning: 'Sin sessionId' });
     }
