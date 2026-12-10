@@ -103,11 +103,11 @@ export default async function HomePage() {
               <h2 style={{ fontFamily: 'var(--font-familia)', color: 'var(--color-primario)', marginBottom: '2rem' }}>
                 En Cartelera
               </h2>
-              <CarteleraCarousel>
-                {obras.map((obra) => (
-                  <HomeObraCard key={obra.id} obra={obra} />
-                ))}
-              </CarteleraCarousel>
+              <CarteleraCarousel
+                items={obras}
+                getKey={(obra) => obra.id}
+                renderItem={(obra) => <HomeObraCard obra={obra} />}
+              />
               <div style={{ textAlign: 'center', marginTop: '2rem' }}>
                 <Link href="/cartelera" className="btn btn-secundario">Ver toda la cartelera →</Link>
               </div>
