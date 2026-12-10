@@ -25,42 +25,61 @@ function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
   const webhookSecret = process.env.PAGOLINK_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) return true; // Si no está configurado aún, se valida contra sesión existente en BD
 
-  const signature =
-    req.headers.get('x-pagolink-signature') ||
-    req.headers.get('x-webhook-signature') ||
-    req.headers.get('pagolink-signature') ||
-    req.headers.get('x-signature') ||
-    req.headers.get('signature') ||
+  const paymentSig = req.headers.get('x-payment-signature')?.trim() || '';
+  const pagolinkSig =
+    req.headers.get('x-pagolink-signature')?.trim() ||
+    req.headers.get('x-webhook-signature')?.trim() ||
+    req.headers.get('pagolink-signature')?.trim() ||
+    req.headers.get('x-signature')?.trim() ||
+    req.headers.get('signature')?.trim() ||
     '';
-  if (!signature) return false;
+  const pagolinkTs = req.headers.get('x-pagolink-timestamp')?.trim() || '';
 
-  // Soportar formato "t=...,v1=..." o "sha256=..." o hex/base64 directo
-  let cleanSig = signature.trim();
-  let timestampPrefix = '';
-  if (cleanSig.includes('v1=')) {
-    const parts = Object.fromEntries(
-      cleanSig.split(',').map((p) => {
-        const [k, ...rest] = p.trim().split('=');
-        return [k, rest.join('=')];
-      })
-    );
-    cleanSig = parts.v1 || '';
-    if (parts.t) timestampPrefix = `${parts.t}.`;
-  } else {
-    cleanSig = cleanSig.replace(/^sha256=/i, '').trim();
-  }
+  if (!paymentSig && !pagolinkSig) return false;
 
-  const payload = timestampPrefix ? `${timestampPrefix}${rawBody}` : rawBody;
   const secrets = [webhookSecret];
   if (webhookSecret.startsWith('whsec_')) {
     secrets.push(webhookSecret.slice(6));
   }
 
-  for (const sec of secrets) {
-    const expectedHex = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('hex');
-    const expectedB64 = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('base64');
-    if (compararSeguro(cleanSig.toLowerCase(), expectedHex.toLowerCase()) || compararSeguro(cleanSig, expectedB64)) {
-      return true;
+  // 1. Verificar X-Payment-Signature (HMAC-SHA256 directo de rawBody)
+  if (paymentSig) {
+    const cleanPaySig = paymentSig.replace(/^sha256=/i, '').trim();
+    for (const sec of secrets) {
+      const expectedHex = crypto.createHmac('sha256', sec).update(rawBody, 'utf8').digest('hex');
+      const expectedB64 = crypto.createHmac('sha256', sec).update(rawBody, 'utf8').digest('base64');
+      if (compararSeguro(cleanPaySig.toLowerCase(), expectedHex.toLowerCase()) || compararSeguro(cleanPaySig, expectedB64)) {
+        return true;
+      }
+    }
+  }
+
+  // 2. Verificar X-Pagolink-Signature (v2: con X-Pagolink-Timestamp + rawBody, o formato t=...,v1=...)
+  if (pagolinkSig) {
+    let cleanSig = pagolinkSig;
+    let timestampPrefix = pagolinkTs ? `${pagolinkTs}.` : '';
+    if (cleanSig.includes('v1=')) {
+      const parts = Object.fromEntries(
+        cleanSig.split(',').map((p) => {
+          const [k, ...rest] = p.trim().split('=');
+          return [k, rest.join('=')];
+        })
+      );
+      cleanSig = parts.v1 || '';
+      if (parts.t) timestampPrefix = `${parts.t}.`;
+    } else {
+      cleanSig = cleanSig.replace(/^sha256=/i, '').trim();
+    }
+
+    const payloads = timestampPrefix ? [`${timestampPrefix}${rawBody}`, rawBody] : [rawBody];
+    for (const payload of payloads) {
+      for (const sec of secrets) {
+        const expectedHex = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('hex');
+        const expectedB64 = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('base64');
+        if (compararSeguro(cleanSig.toLowerCase(), expectedHex.toLowerCase()) || compararSeguro(cleanSig, expectedB64)) {
+          return true;
+        }
+      }
     }
   }
 
@@ -104,7 +123,7 @@ export async function POST(req: Request) {
       return Response.json({ received: true, test: true });
     }
 
-    const sessionId = data.sessionId || data.session_id || data.id;
+    const sessionId = data.publicId || data.sessionId || data.session_id || data.id;
     if (!sessionId) {
       return Response.json({ received: true, warning: 'Sin sessionId' });
     }
@@ -138,6 +157,7 @@ export async function POST(req: Request) {
 
       // Resolver tasa BCV y monto en Bolívares de forma confiable
       let tasaBcvFinal = Number(
+        (Number(data.payment?.rate) > 1 && data.payment.rate) ||
         (Number(data.exchangeRate) > 1 && data.exchangeRate) ||
         (Number(metadata.tasa_bcv) > 1 && metadata.tasa_bcv) ||
         (Number(pagoExistente?.tasa_bcv) > 1 && pagoExistente?.tasa_bcv) ||
@@ -159,7 +179,7 @@ export async function POST(req: Request) {
       }
 
       const montoUsdBase = Number(data.amount || metadata.precio_usd || pagoExistente?.monto_usd || 15);
-      const montoVesDirecto = Number(data.amountVes || metadata.monto_ves || pagoExistente?.monto_ves || 0);
+      const montoVesDirecto = Number(data.payment?.amount || data.amountVes || metadata.monto_ves || pagoExistente?.monto_ves || 0);
       const montoVesFinal =
         montoVesDirecto > 0 && (tasaBcvFinal <= 1 || montoVesDirecto !== montoUsdBase)
           ? Math.round(montoVesDirecto * 100) / 100
