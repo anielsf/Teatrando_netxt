@@ -7,6 +7,8 @@ import { query } from '@/lib/db';
 import { requireAdminOrGrupoTH } from '@/lib/auth';
 import { withErrorHandler } from '@/lib/logger';
 
+export const dynamic = 'force-dynamic';
+
 async function GET(req: Request) {
   const authResult = await requireAdminOrGrupoTH();
   if (authResult instanceof Response) return authResult;
