@@ -1,121 +1,79 @@
-.carouselWrapper {
+.wrapper {
   position: relative;
   width: 100%;
 }
 
-.carouselTrack {
+.track {
   display: flex;
-  gap: 1.5rem;
+  gap: 1.25rem;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
-  padding: 0.5rem 0.25rem 1rem;
+  padding: 0.25rem 0 0.75rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.carouselTrack::-webkit-scrollbar {
+.track::-webkit-scrollbar {
   display: none;
 }
 
-.carouselSlide {
+.slide {
   flex: 0 0 100%;
-  scroll-snap-align: start;
   min-width: 0;
+  scroll-snap-align: start;
   display: flex;
 }
 
-.carouselSlide > article {
+.slide > * {
   width: 100%;
 }
 
+/* Tablet (>= 640px): 2 carteleras por vista */
 @media (min-width: 640px) {
-  .carouselSlide {
-    flex: 0 0 calc(50% - 0.75rem);
+  .slide {
+    flex: 0 0 calc((100% - 1.25rem) / 2);
   }
 }
 
+/* Desktop (>= 1024px): 3 carteleras por vista */
 @media (min-width: 1024px) {
-  .carouselSlide {
-    flex: 0 0 calc(33.3333% - 1rem);
+  .slide {
+    flex: 0 0 calc((100% - 2.5rem) / 3);
   }
 }
 
+/* Pantallas grandes (>= 1280px): 4 carteleras por vista */
 @media (min-width: 1280px) {
-  .carouselSlide {
-    flex: 0 0 calc(25% - 1.125rem);
+  .slide {
+    flex: 0 0 calc((100% - 3.75rem) / 4);
   }
 }
 
-.navButton {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 10;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 175, 55, 0.4);
-  background: rgba(18, 18, 22, 0.85);
-  color: var(--color-primario, #d4af37);
-  font-size: 1.4rem;
-  line-height: 1;
+.controls {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  backdrop-filter: blur(6px);
-  transition: background 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-}
-
-.navButton:hover:not(:disabled) {
-  background: rgba(212, 175, 55, 0.2);
-  transform: translateY(-50%) scale(1.06);
-}
-
-.navButton:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.prevButton {
-  left: -14px;
-}
-
-.nextButton {
-  right: -14px;
-}
-
-@media (max-width: 639px) {
-  .prevButton {
-    left: 6px;
-  }
-  .nextButton {
-    right: 6px;
-  }
-}
-
-.controlsBar {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  border: none;
-  padding: 0;
-  background: rgba(255, 255, 255, 0.2);
+.navBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--color-borde);
+  background: var(--color-superficie);
+  color: var(--color-texto);
+  font-size: 1.25rem;
+  line-height: 1;
   cursor: pointer;
-  transition: width 0.2s ease, background 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
 }
 
-.dotActive {
-  width: 22px;
-  background: var(--color-primario, #d4af37);
+.navBtn:hover {
+  border-color: var(--color-primario);
+  color: var(--color-primario);
 }

@@ -81,12 +81,10 @@ export default function CarteleraPage() {
 
           {/* Carrusel de carteleras */}
           {!loading && !error && (
-            <CarteleraCarousel
-              items={carteleras}
-              maxItems={carteleras.length}
-              getKey={(obra) => obra.id}
-              renderItem={(obra) => (
+            <CarteleraCarousel>
+              {carteleras.map((obra) => (
                 <article
+                  key={obra.id}
                   className="card"
                   style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', cursor: 'pointer' }}
                   onClick={() => handleComprar(obra)}
@@ -193,8 +191,8 @@ export default function CarteleraPage() {
                     </div>
                   </div>
                 </article>
-              )}
-            />
+              ))}
+            </CarteleraCarousel>
           )}
 
           {!loading && !error && carteleras.length === 0 && (

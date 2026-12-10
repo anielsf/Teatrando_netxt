@@ -1,12 +1,12 @@
 'use client';
 
-import carouselStyles from './CarteleraCarousel.module.css';
+import { CarteleraCarousel } from '@/components/CarteleraCarousel';
 
 export function CarteleraCardSkeleton() {
   return (
     <div
       className="card"
-      style={{ width: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}
+      style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}
       aria-hidden="true"
     >
       <div>
@@ -36,22 +36,10 @@ export function CarteleraCardSkeleton() {
 
 export function CarteleraGridSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div className={carouselStyles.carouselWrapper} aria-hidden="true">
-      <div className={carouselStyles.carouselTrack}>
-        {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className={carouselStyles.carouselSlide}>
-            <CarteleraCardSkeleton />
-          </div>
-        ))}
-      </div>
-      <div className={carouselStyles.controlsBar}>
-        {Array.from({ length: count }).map((_, i) => (
-          <div
-            key={i}
-            className={`${carouselStyles.dot} ${i === 0 ? carouselStyles.dotActive : ''}`}
-          />
-        ))}
-      </div>
-    </div>
+    <CarteleraCarousel showControls={false}>
+      {Array.from({ length: count }).map((_, i) => (
+        <CarteleraCardSkeleton key={i} />
+      ))}
+    </CarteleraCarousel>
   );
 }
