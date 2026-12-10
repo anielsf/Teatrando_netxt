@@ -16,6 +16,11 @@ import { logger } from '@/lib/logger';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import { obtenerTasaBCV } from '@/lib/tasaBcv';
 
+function compararSeguro(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
+
 function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
   const webhookSecret = process.env.PAGOLINK_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) return true; // Si no está configurado aún, se valida contra sesión existente en BD
@@ -29,7 +34,7 @@ function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
     '';
   if (!signature) return false;
 
-  // Soportar formato "t=...,v1=..." o "sha256=..." o hex directo
+  // Soportar formato "t=...,v1=..." o "sha256=..." o hex/base64 directo
   let cleanSig = signature.trim();
   let timestampPrefix = '';
   if (cleanSig.includes('v1=')) {
@@ -46,14 +51,20 @@ function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
   }
 
   const payload = timestampPrefix ? `${timestampPrefix}${rawBody}` : rawBody;
-  const expectedHex = crypto
-    .createHmac('sha256', webhookSecret)
-    .update(payload, 'utf8')
-    .digest('hex');
+  const secrets = [webhookSecret];
+  if (webhookSecret.startsWith('whsec_')) {
+    secrets.push(webhookSecret.slice(6));
+  }
 
-  if (cleanSig.length !== expectedHex.length) return false;
+  for (const sec of secrets) {
+    const expectedHex = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('hex');
+    const expectedB64 = crypto.createHmac('sha256', sec).update(payload, 'utf8').digest('base64');
+    if (compararSeguro(cleanSig.toLowerCase(), expectedHex.toLowerCase()) || compararSeguro(cleanSig, expectedB64)) {
+      return true;
+    }
+  }
 
-  return crypto.timingSafeEqual(Buffer.from(cleanSig, 'utf8'), Buffer.from(expectedHex, 'utf8'));
+  return false;
 }
 
 export async function POST(req: Request) {
