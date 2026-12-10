@@ -8,25 +8,46 @@ interface CarteleraCarouselProps {
   showControls?: boolean;
 }
 
+function getItemsPerView(): number {
+  if (typeof window === 'undefined') return 1;
+  const w = window.innerWidth;
+  if (w >= 1280) return 4;
+  if (w >= 1024) return 3;
+  if (w >= 640) return 2;
+  return 1;
+}
+
 export function CarteleraCarousel({ children, showControls = true }: CarteleraCarouselProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [itemsPerView, setItemsPerView] = useState(1);
+  const [activePage, setActivePage] = useState(0);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(children.length > 1);
 
+  const totalPages = Math.max(1, Math.ceil(children.length / itemsPerView));
+
   const updateScrollState = useCallback(() => {
+    const perView = getItemsPerView();
+    setItemsPerView(perView);
+
     const el = trackRef.current;
     if (!el) return;
 
     const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanPrev(scrollLeft > 4);
-    setCanNext(scrollLeft + clientWidth < scrollWidth - 4);
+    const atStart = scrollLeft <= 4;
+    const atEnd = scrollLeft + clientWidth >= scrollWidth - 4;
+    setCanPrev(!atStart);
+    setCanNext(!atEnd);
 
-    const firstSlide = el.firstElementChild as HTMLElement | null;
-    if (firstSlide) {
-      const step = firstSlide.offsetWidth + 20; // gap 1.25rem
-      const idx = Math.round(scrollLeft / step);
-      setActiveIndex(Math.max(0, Math.min(idx, children.length - 1)));
+    const pages = Math.max(1, Math.ceil(children.length / perView));
+    if (atEnd) {
+      setActivePage(pages - 1);
+    } else if (atStart) {
+      setActivePage(0);
+    } else {
+      const maxScroll = Math.max(1, scrollWidth - clientWidth);
+      const ratio = scrollLeft / maxScroll;
+      setActivePage(Math.min(pages - 1, Math.round(ratio * (pages - 1))));
     }
   }, [children.length]);
 
@@ -36,18 +57,17 @@ export function CarteleraCarousel({ children, showControls = true }: CarteleraCa
     return () => window.removeEventListener('resize', updateScrollState);
   }, [updateScrollState]);
 
-  const scrollBySlide = (direction: -1 | 1) => {
+  const scrollByPage = (direction: -1 | 1) => {
     const el = trackRef.current;
     if (!el) return;
-    const firstSlide = el.firstElementChild as HTMLElement | null;
-    const step = firstSlide ? firstSlide.offsetWidth + 20 : el.clientWidth;
-    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+    el.scrollBy({ left: direction * el.clientWidth, behavior: 'smooth' });
   };
 
-  const scrollToIndex = (index: number) => {
+  const scrollToPage = (pageIndex: number) => {
     const el = trackRef.current;
     if (!el) return;
-    const target = el.children[index] as HTMLElement | undefined;
+    const targetIndex = Math.min(pageIndex * itemsPerView, children.length - 1);
+    const target = el.children[targetIndex] as HTMLElement | undefined;
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' });
     }
@@ -55,10 +75,10 @@ export function CarteleraCarousel({ children, showControls = true }: CarteleraCa
 
   return (
     <div className={styles.wrapper}>
-      {showControls && children.length > 1 && (
+      {showControls && totalPages > 1 && (
         <button
           type="button"
-          onClick={() => scrollBySlide(-1)}
+          onClick={() => scrollByPage(-1)}
           disabled={!canPrev}
           className={`${styles.navBtn} ${styles.prevBtn}`}
           aria-label="Anterior"
@@ -76,10 +96,10 @@ export function CarteleraCarousel({ children, showControls = true }: CarteleraCa
         ))}
       </div>
 
-      {showControls && children.length > 1 && (
+      {showControls && totalPages > 1 && (
         <button
           type="button"
-          onClick={() => scrollBySlide(1)}
+          onClick={() => scrollByPage(1)}
           disabled={!canNext}
           className={`${styles.navBtn} ${styles.nextBtn}`}
           aria-label="Siguiente"
@@ -89,19 +109,19 @@ export function CarteleraCarousel({ children, showControls = true }: CarteleraCa
         </button>
       )}
 
-      {showControls && children.length > 1 && (
-        <div className={styles.indicatorBar} aria-label="Indicador de posición">
-          {children.map((_, idx) => (
+      {showControls && totalPages > 1 && (
+        <div className={styles.indicatorBar} aria-label="Indicador de página">
+          {Array.from({ length: totalPages }).map((_, idx) => (
             <button
               key={idx}
               type="button"
-              onClick={() => scrollToIndex(idx)}
-              className={`${styles.dot} ${idx === activeIndex ? styles.dotActive : ''}`}
-              aria-label={`Ir a cartelera ${idx + 1} de ${children.length}`}
+              onClick={() => scrollToPage(idx)}
+              className={`${styles.dot} ${idx === activePage ? styles.dotActive : ''}`}
+              aria-label={`Ir a página ${idx + 1} de ${totalPages}`}
             />
           ))}
           <span className={styles.counter}>
-            {activeIndex + 1} / {children.length}
+            {activePage + 1} / {totalPages}
           </span>
         </div>
       )}
