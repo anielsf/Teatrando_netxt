@@ -25,6 +25,7 @@ function verificarFirmaWebhook(rawBody: string, req: Request): boolean {
     req.headers.get('x-webhook-signature') ||
     req.headers.get('pagolink-signature') ||
     req.headers.get('x-signature') ||
+    req.headers.get('signature') ||
     '';
   if (!signature) return false;
 
@@ -60,7 +61,13 @@ export async function POST(req: Request) {
     const rawBody = await req.text();
 
     if (!verificarFirmaWebhook(rawBody, req)) {
-      logger.warn('Webhook de PagoLink rechazado: firma inválida o ausente.');
+      logger.warn('Webhook de PagoLink rechazado: firma inválida o ausente.', {
+        hasXPagoLinkSig: Boolean(req.headers.get('x-pagolink-signature')),
+        hasXWebhookSig: Boolean(req.headers.get('x-webhook-signature')),
+        hasPagoLinkSig: Boolean(req.headers.get('pagolink-signature')),
+        hasXSig: Boolean(req.headers.get('x-signature')),
+        hasSig: Boolean(req.headers.get('signature')),
+      });
       return Response.json({ error: 'Firma de webhook inválida.' }, { status: 401 });
     }
 
