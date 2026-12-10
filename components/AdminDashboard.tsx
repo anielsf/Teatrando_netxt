@@ -10,6 +10,7 @@ import { ThemeManager } from '@/components/ThemeManager';
 import { TicketValidator } from '@/components/TicketValidator';
 import { ValidadorSuscripciones } from '@/components/ValidadorSuscripciones';
 import { PasarelaConfigPanel } from '@/components/PasarelaConfigPanel';
+import styles from './AdminDashboard.module.css';
 
 interface CarteleraItem {
   id: string;
@@ -417,20 +418,9 @@ export function AdminDashboard({ user }: { user: { id?: string; nombre: string; 
         </div>
       </div>
 
-      {/* Navegación de pestañas */}
-      <div
-        style={{
-          display: 'flex',
-          gap: '0.6rem',
-          borderBottom: '1px solid var(--color-borde)',
-          paddingBottom: '0.75rem',
-          marginBottom: '1.5rem',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+      {/* Navegación lateral + contenido a la derecha */}
+      <div className={styles.adminLayout}>
+        <aside className={styles.sidebar}>
           <button
             onClick={() => { setTab('carteleras'); setBusqueda(''); }}
             className={`btn ${tab === 'carteleras' ? 'btn-primario' : 'btn-secundario'}`}
@@ -517,18 +507,20 @@ export function AdminDashboard({ user }: { user: { id?: string; nombre: string; 
               </button>
             </>
           )}
-        </div>
+        </aside>
 
-        {tab === 'carteleras' && (
-          <button
-            onClick={abrirCrear}
-            className="btn btn-primario"
-            style={{ fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <span></span> Agregar Cartelera {isGrupoTH ? `(${user.nombre})` : ''}
-          </button>
-        )}
-      </div>
+        <div className={styles.contentArea}>
+          {tab === 'carteleras' && (
+            <div className={styles.contentHeader}>
+              <button
+                onClick={abrirCrear}
+                className="btn btn-primario"
+                style={{ fontSize: '0.88rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+              >
+                <span></span> Agregar Cartelera {isGrupoTH ? `(${user.nombre})` : ''}
+              </button>
+            </div>
+          )}
 
       {/* Barra de búsqueda */}
       {tab === 'carteleras' || tab === 'tickets' ? (
@@ -1054,6 +1046,8 @@ export function AdminDashboard({ user }: { user: { id?: string; nombre: string; 
           <PasarelaConfigPanel />
         </div>
       )}
+        </div>
+      </div>
 
       {/* ─── MODAL PARA CREAR / EDITAR CARTELERA (Con Subida Directa de Imágenes y Butacas) ─── */}
       <Modal
