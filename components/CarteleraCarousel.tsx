@@ -45,9 +45,7 @@ export function CarteleraCarousel({ children, showControls = true }: CarteleraCa
     } else if (atStart) {
       setActivePage(0);
     } else {
-      const maxScroll = Math.max(1, scrollWidth - clientWidth);
-      const ratio = scrollLeft / maxScroll;
-      setActivePage(Math.min(pages - 1, Math.round(ratio * (pages - 1))));
+      setActivePage(Math.min(pages - 1, Math.round(scrollLeft / Math.max(1, clientWidth))));
     }
   }, [children.length]);
 
