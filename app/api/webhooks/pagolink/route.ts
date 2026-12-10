@@ -91,12 +91,13 @@ export async function POST(req: Request) {
     const rawBody = await req.text();
 
     if (!verificarFirmaWebhook(rawBody, req)) {
+      const sec = process.env.PAGOLINK_WEBHOOK_SECRET?.trim() || '';
       logger.warn('Webhook de PagoLink rechazado: firma inválida o ausente.', {
-        hasXPagoLinkSig: Boolean(req.headers.get('x-pagolink-signature')),
-        hasXWebhookSig: Boolean(req.headers.get('x-webhook-signature')),
-        hasPagoLinkSig: Boolean(req.headers.get('pagolink-signature')),
-        hasXSig: Boolean(req.headers.get('x-signature')),
-        hasSig: Boolean(req.headers.get('signature')),
+        secretPrefix: sec.slice(0, 6),
+        secretLen: sec.length,
+        paymentSigLen: req.headers.get('x-payment-signature')?.length || 0,
+        pagolinkSigLen: req.headers.get('x-pagolink-signature')?.length || 0,
+        hasTimestamp: Boolean(req.headers.get('x-pagolink-timestamp')),
       });
       return Response.json({ error: 'Firma de webhook inválida.' }, { status: 401 });
     }
